@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+venv/
+.venv/
+*.pt
+*.pth
+*.bin
+data/
+phytosense.db
+.vscode/
+outputs/
+.dev_step
