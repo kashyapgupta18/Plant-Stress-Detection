@@ -47,3 +47,31 @@ TREATMENT_DB = {
     "Drought Stress": [
         ("Immediate Irrigation",  "Water deeply at root zone; aim for 2–3 cm soil moisture.","High"),
         ("Mulching",              "Apply 5–8 cm organic mulch to retain soil moisture.",     "Medium"),
+        ("Shade Cover",           "Provide temporary shade cloth (30–50%) during peak heat.","Medium"),
+        ("Wetting Agent",         "Apply soil wetting agent to improve water penetration.",  "Low"),
+    ],
+    "Nutrient Deficiency": [
+        ("Soil Test First",       "Conduct complete NPK + micronutrient soil analysis.",     "High"),
+        ("Foliar Feed",           "Apply balanced NPK foliar spray (20-20-20) weekly.",      "High"),
+        ("pH Correction",         "Adjust soil pH to 6.0–6.5 for optimal nutrient uptake.", "Medium"),
+        ("Compost Amendment",     "Incorporate well-rotted compost to improve CEC.",        "Low"),
+    ],
+    "Pest Damage": [
+        ("Pest Identification",   "Identify pest species before applying any treatment.",    "High"),
+        ("Insecticide Spray",     "Apply targeted insecticide; prefer neem oil first.",      "High"),
+        ("Sticky Traps",          "Deploy yellow sticky traps to monitor pest density.",     "Medium"),
+        ("Beneficial Insects",    "Introduce ladybirds or lacewings for biological control.","Low"),
+    ],
+}
+
+NUM_CLASSES = len(STRESS_CLASSES)
+
+
+# ─────────────────────────────────────────────
+# 1. CUSTOM CNN  (Novel lightweight architecture)
+# ─────────────────────────────────────────────
+
+class DepthwiseSeparableConv(nn.Module):
+    """Memory-efficient depthwise separable convolution block."""
+    def __init__(self, in_ch, out_ch, stride=1):
+        super().__init__()
