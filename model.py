@@ -75,3 +75,22 @@ class DepthwiseSeparableConv(nn.Module):
     """Memory-efficient depthwise separable convolution block."""
     def __init__(self, in_ch, out_ch, stride=1):
         super().__init__()
+        self.dw = nn.Conv2d(in_ch, in_ch, 3, stride=stride, padding=1, groups=in_ch, bias=False)
+        self.pw = nn.Conv2d(in_ch, out_ch, 1, bias=False)
+        self.bn = nn.BatchNorm2d(out_ch)
+        self.act = nn.GELU()
+
+    def forward(self, x):
+        return self.act(self.bn(self.pw(self.dw(x))))
+
+
+class SEBlock(nn.Module):
+    """Squeeze-and-Excitation block for channel attention."""
+    def __init__(self, ch, reduction=16):
+        super().__init__()
+        self.pool = nn.AdaptiveAvgPool2d(1)
+        self.fc   = nn.Sequential(
+            nn.Linear(ch, ch // reduction),
+            nn.ReLU(),
+            nn.Linear(ch // reduction, ch),
+            nn.Sigmoid(),
