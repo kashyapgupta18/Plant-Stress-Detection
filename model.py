@@ -94,3 +94,30 @@ class SEBlock(nn.Module):
             nn.ReLU(),
             nn.Linear(ch // reduction, ch),
             nn.Sigmoid(),
+        )
+
+    def forward(self, x):
+        s = self.pool(x).flatten(1)
+        return x * self.fc(s).view(-1, x.size(1), 1, 1)
+
+
+class PlantStressCNN(nn.Module):
+    """
+    Custom lightweight CNN with SE attention.
+    Novel: depthwise-separable convs + SE blocks = low params, deployable on edge.
+    """
+    def __init__(self, num_classes=NUM_CLASSES, dropout=0.4):
+        super().__init__()
+        self.stem = nn.Sequential(
+            nn.Conv2d(3, 32, 3, stride=2, padding=1, bias=False),
+            nn.BatchNorm2d(32), nn.GELU(),
+        )
+        self.stage1 = nn.Sequential(DepthwiseSeparableConv(32, 64),  SEBlock(64))
+        self.stage2 = nn.Sequential(DepthwiseSeparableConv(64, 128, stride=2), SEBlock(128))
+        self.stage3 = nn.Sequential(DepthwiseSeparableConv(128, 256, stride=2), SEBlock(256))
+        self.stage4 = nn.Sequential(DepthwiseSeparableConv(256, 512, stride=2), SEBlock(512))
+        self.pool   = nn.AdaptiveAvgPool2d(1)
+        self.head   = nn.Sequential(
+            nn.Dropout(dropout),
+            nn.Linear(512, 256),
+            nn.GELU(),
