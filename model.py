@@ -149,3 +149,39 @@ class ResNet50Stress(nn.Module):
         in_features = base.fc.in_features
         base.fc = nn.Sequential(
             nn.Dropout(dropout),
+            nn.Linear(in_features, 512),
+            nn.GELU(),
+            nn.Dropout(dropout / 2),
+            nn.Linear(512, num_classes),
+        )
+        self.model = base
+
+    def forward(self, x):
+        return self.model(x)
+
+
+# ─────────────────────────────────────────────
+# 3. EFFICIENTNET-B3  (Transfer learning)
+# ─────────────────────────────────────────────
+
+class EfficientNetB3Stress(nn.Module):
+    def __init__(self, num_classes=NUM_CLASSES, freeze_backbone=False, dropout=0.4):
+        super().__init__()
+        base = models.efficientnet_b3(weights=EfficientNet_B3_Weights.IMAGENET1K_V1)
+        if freeze_backbone:
+            for p in list(base.parameters())[:-30]:
+                p.requires_grad = False
+        in_features = base.classifier[-1].in_features
+        base.classifier = nn.Sequential(
+            nn.Dropout(dropout),
+            nn.Linear(in_features, 512),
+            nn.GELU(),
+            nn.Dropout(dropout / 2),
+            nn.Linear(512, num_classes),
+        )
+        self.model = base
+
+    def forward(self, x):
+        return self.model(x)
+
+
