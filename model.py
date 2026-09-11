@@ -121,3 +121,31 @@ class PlantStressCNN(nn.Module):
             nn.Dropout(dropout),
             nn.Linear(512, 256),
             nn.GELU(),
+            nn.Dropout(dropout / 2),
+            nn.Linear(256, num_classes),
+        )
+
+    def forward(self, x):
+        x = self.stem(x)
+        x = self.stage1(x)
+        x = self.stage2(x)
+        x = self.stage3(x)
+        x = self.stage4(x)
+        x = self.pool(x).flatten(1)
+        return self.head(x)
+
+
+# ─────────────────────────────────────────────
+# 2. RESNET50  (Transfer learning)
+# ─────────────────────────────────────────────
+
+class ResNet50Stress(nn.Module):
+    def __init__(self, num_classes=NUM_CLASSES, freeze_backbone=False, dropout=0.4):
+        super().__init__()
+        base = models.resnet50(weights=ResNet50_Weights.IMAGENET1K_V2)
+        if freeze_backbone:
+            for p in list(base.parameters())[:-20]:
+                p.requires_grad = False
+        in_features = base.fc.in_features
+        base.fc = nn.Sequential(
+            nn.Dropout(dropout),
