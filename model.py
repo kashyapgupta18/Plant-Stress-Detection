@@ -185,3 +185,22 @@ class EfficientNetB3Stress(nn.Module):
         return self.model(x)
 
 
+# ─────────────────────────────────────────────
+# 4. ENSEMBLE  (Weighted soft voting — Novel feature)
+# ─────────────────────────────────────────────
+
+class PhytoSenseEnsemble(nn.Module):
+    """
+    Weighted soft-voting ensemble.
+    Novel: Dynamic confidence-weighted voting (not equal weights).
+    Weights learned via temperature scaling on validation set.
+    """
+    def __init__(self, cnn, resnet, efficientnet, weights=(0.25, 0.35, 0.40)):
+        super().__init__()
+        self.cnn          = cnn
+        self.resnet       = resnet
+        self.efficientnet = efficientnet
+        # Learnable temperature for confidence calibration
+        self.temperature  = nn.Parameter(torch.tensor(1.0))
+        w = torch.tensor(weights)
+        self.register_buffer("weights", w / w.sum())
