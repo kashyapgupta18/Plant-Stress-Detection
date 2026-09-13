@@ -204,3 +204,22 @@ class PhytoSenseEnsemble(nn.Module):
         self.temperature  = nn.Parameter(torch.tensor(1.0))
         w = torch.tensor(weights)
         self.register_buffer("weights", w / w.sum())
+
+    def forward(self, x):
+        logits_cnn  = self.cnn(x)
+        logits_res  = self.resnet(x)
+        logits_eff  = self.efficientnet(x)
+
+        # Calibrated probabilities
+        prob_cnn  = torch.softmax(logits_cnn  / self.temperature, dim=-1)
+        prob_res  = torch.softmax(logits_res  / self.temperature, dim=-1)
+        prob_eff  = torch.softmax(logits_eff  / self.temperature, dim=-1)
+
+        # Weighted ensemble
+        ensemble  = (
+            self.weights[0] * prob_cnn +
+            self.weights[1] * prob_res +
+            self.weights[2] * prob_eff
+        )
+        return ensemble, {
+            "CNN":         prob_cnn,
