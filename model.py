@@ -223,3 +223,25 @@ class PhytoSenseEnsemble(nn.Module):
         )
         return ensemble, {
             "CNN":         prob_cnn,
+            "ResNet50":    prob_res,
+            "EfficientNet": prob_eff,
+        }
+
+    def get_individual_predictions(self, x):
+        """Return per-model predictions with confidence for Grad-CAM per model."""
+        _, individual = self.forward(x)
+        result = {}
+        for name, probs in individual.items():
+            conf, idx = probs.max(dim=-1)
+            result[name] = {
+                "prediction": STRESS_CLASSES[idx.item()],
+                "confidence": round(conf.item() * 100, 1),
+                "probabilities": {
+                    cls: round(p * 100, 1)
+                    for cls, p in zip(STRESS_CLASSES, probs[0].tolist())
+                },
+            }
+        return result
+
+
+# ─────────────────────────────────────────────
