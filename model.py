@@ -245,3 +245,20 @@ class PhytoSenseEnsemble(nn.Module):
 
 
 # ─────────────────────────────────────────────
+# SEVERITY ESTIMATOR  (Novel feature)
+# ─────────────────────────────────────────────
+
+class SeverityEstimator:
+    """
+    Estimates severity (None/Mild/Moderate/Severe) from confidence score.
+    Novel: maps classification confidence to agronomic severity levels.
+    """
+    @staticmethod
+    def estimate(stress_class: str, confidence: float) -> str:
+        if stress_class == "Healthy":
+            return "None"
+        if confidence >= 0.85:
+            return "Severe"
+        elif confidence >= 0.65:
+            return "Moderate"
+        else:
