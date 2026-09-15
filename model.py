@@ -262,3 +262,14 @@ class SeverityEstimator:
         elif confidence >= 0.65:
             return "Moderate"
         else:
+            return "Mild"
+
+    @staticmethod
+    def get_affected_percentage(confidence: float, stress_class: str) -> float:
+        """Estimate % of leaf area affected (for Grad-CAM overlay label)."""
+        if stress_class == "Healthy":
+            return 0.0
+        base = confidence * 60
+        if stress_class == "Drought Stress":
+            base *= 1.3
+        return min(round(base, 1), 95.0)
