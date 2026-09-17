@@ -84,3 +84,46 @@ PLANTVILLAGE_MAP = {
     "healthy":              "Healthy",
     # Drought Stress — new folder
     "drought":              "Drought Stress",
+    # Nutrient Deficiency — new folder
+    "nutrient":             "Nutrient Deficiency",
+}
+
+# Albumentations augmentation pipeline — simulates real field conditions
+TRAIN_TRANSFORMS = A.Compose([
+    A.RandomResizedCrop(size=(IMG_SIZE, IMG_SIZE), scale=(0.7, 1.0)),
+    A.HorizontalFlip(p=0.5),
+    A.VerticalFlip(p=0.3),
+    A.Rotate(limit=30, p=0.5),
+    A.ColorJitter(brightness=0.3, contrast=0.3, saturation=0.3, hue=0.1, p=0.6),
+    A.GaussNoise(p=0.3),
+    A.MotionBlur(blur_limit=5, p=0.2),
+    A.RandomShadow(p=0.2),           # simulates field lighting variation
+    A.CoarseDropout(num_holes_range=(1,8), hole_height_range=(8,16), hole_width_range=(8,16), p=0.2),
+    A.Normalize(mean=(0.485, 0.456, 0.406), std=(0.229, 0.224, 0.225)),
+    ToTensorV2(),
+])
+
+VAL_TRANSFORMS = A.Compose([
+    A.Resize(height=IMG_SIZE, width=IMG_SIZE),
+    A.Normalize(mean=(0.485, 0.456, 0.406), std=(0.229, 0.224, 0.225)),
+    ToTensorV2(),
+])
+
+
+class PlantStressDataset(Dataset):
+    """
+    Loads images from PlantVillage directory structure.
+    Maps raw folder names to 5 stress classes.
+    Supports custom stress datasets (drought, nutrient deficiency images).
+    """
+
+    def __init__(self, root_dir: str, transform=None, split="train"):
+        self.root_dir  = Path(root_dir)
+        self.transform = transform
+        self.samples   = []
+        self.class_counts = {c: 0 for c in STRESS_CLASSES}
+
+        self._scan_directory()
+
+    def _scan_directory(self):
+        for folder in self.root_dir.iterdir():
