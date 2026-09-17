@@ -41,3 +41,46 @@ from model import (
     PhytoSenseEnsemble, STRESS_CLASSES, NUM_CLASSES, SeverityEstimator
 )
 
+
+# ─────────────────────────────────────────────
+# CONFIG
+# ─────────────────────────────────────────────
+
+DEVICE       = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+IMG_SIZE     = 224
+SEED         = 42
+torch.manual_seed(SEED)
+np.random.seed(SEED)
+
+print(f"[PhytoSense] Device: {DEVICE}")
+print(f"[PhytoSense] Stress classes: {STRESS_CLASSES}")
+
+
+# ─────────────────────────────────────────────
+# DATASET  (PlantVillage + stress augmentation)
+# ─────────────────────────────────────────────
+
+# Mapping PlantVillage folders → our 5 stress classes
+PLANTVILLAGE_MAP = {
+    # Leaf Disease
+    "early_blight":         "Leaf Disease",
+    "late_blight":          "Leaf Disease",
+    "bacterial_spot":       "Leaf Disease",
+    "leaf_mold":            "Leaf Disease",
+    "septoria":             "Leaf Disease",
+    "mosaic_virus":         "Leaf Disease",
+    "yellow_leaf_curl":     "Leaf Disease",
+    "target_spot":          "Leaf Disease",
+    "leaf_blight":          "Leaf Disease",
+    "cercospora":           "Leaf Disease",
+    "common_rust":          "Leaf Disease",
+    "black_rot":            "Leaf Disease",
+    "powdery_mildew":       "Leaf Disease",
+    "scab":                 "Leaf Disease",
+    # Pest Damage
+    "spider_mites":         "Pest Damage",
+    "mites":                "Pest Damage",
+    # Healthy
+    "healthy":              "Healthy",
+    # Drought Stress — new folder
+    "drought":              "Drought Stress",
