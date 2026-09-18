@@ -127,3 +127,38 @@ class PlantStressDataset(Dataset):
 
     def _scan_directory(self):
         for folder in self.root_dir.iterdir():
+            if not folder.is_dir():
+                continue
+            folder_lower = folder.name.lower()
+
+            # Match folder name to stress class
+            stress_class = None
+            for key, val in PLANTVILLAGE_MAP.items():
+                if key in folder_lower:
+                    stress_class = val
+                    break
+
+            if stress_class is None:
+                # Try to infer from folder name directly
+                for sc in STRESS_CLASSES:
+                    if sc.lower().replace(" ", "_") in folder_lower:
+                        stress_class = sc
+                        break
+
+            if stress_class is None:
+                print(f"  [WARN] Unknown folder: {folder.name} — skipping")
+                continue
+
+            label = STRESS_CLASSES.index(stress_class)
+            for img_path in folder.glob("*"):
+                if img_path.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}:
+                    self.samples.append((str(img_path), label))
+                    self.class_counts[stress_class] += 1
+
+        print(f"[Dataset] Loaded {len(self.samples)} samples")
+        for cls, count in self.class_counts.items():
+            print(f"  {cls:25s}: {count:5d}")
+
+    def __len__(self):
+        return len(self.samples)
+
