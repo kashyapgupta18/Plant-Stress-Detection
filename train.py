@@ -162,3 +162,46 @@ class PlantStressDataset(Dataset):
     def __len__(self):
         return len(self.samples)
 
+    def __getitem__(self, idx):
+        img_path, label = self.samples[idx]
+        image = np.array(Image.open(img_path).convert("RGB"))
+        if self.transform:
+            image = self.transform(image=image)["image"]
+        return image, label
+
+
+# ─────────────────────────────────────────────
+# FOCAL LOSS  (Novel: handles class imbalance)
+# ─────────────────────────────────────────────
+
+class FocalLoss(nn.Module):
+    """
+    Focal Loss: down-weights easy examples, focuses on hard misclassifications.
+    Critical for plant stress datasets where 'Healthy' dominates.
+    """
+    def __init__(self, alpha=1.0, gamma=2.0, reduction="mean"):
+        super().__init__()
+        self.alpha     = alpha
+        self.gamma     = gamma
+        self.reduction = reduction
+
+    def forward(self, inputs, targets):
+        ce_loss = nn.functional.cross_entropy(inputs, targets, reduction="none")
+        pt      = torch.exp(-ce_loss)
+        f_loss  = self.alpha * (1 - pt) ** self.gamma * ce_loss
+        return f_loss.mean() if self.reduction == "mean" else f_loss
+
+
+# ─────────────────────────────────────────────
+# TRAINING LOOP
+# ─────────────────────────────────────────────
+
+def train_one_epoch(model, loader, criterion, optimizer, scaler):
+    model.train()
+    total_loss, correct, total = 0.0, 0, 0
+
+    for images, labels in tqdm(loader, desc="  Train", leave=False):
+        images, labels = images.to(DEVICE), labels.to(DEVICE)
+
+        with torch.amp.autocast("cpu", enabled=False):
+            outputs = model(images)
