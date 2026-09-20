@@ -239,3 +239,42 @@ def evaluate(model, loader, criterion):
         outputs = model(images)
         if isinstance(outputs, tuple):
             outputs = outputs[0]
+        if outputs.min() >= 0:
+            loss = nn.NLLLoss()(torch.log(outputs + 1e-9), labels)
+        else:
+            loss = criterion(outputs, labels)
+
+        total_loss += loss.item() * images.size(0)
+        preds       = outputs.argmax(dim=1)
+        correct    += (preds == labels).sum().item()
+        total      += images.size(0)
+        all_preds.extend(preds.cpu().tolist())
+        all_labels.extend(labels.cpu().tolist())
+
+    f1 = f1_score(all_labels, all_preds, average="macro")
+    return total_loss / total, 100.0 * correct / total, f1, all_preds, all_labels
+
+
+def train_model(model, train_loader, val_loader, model_name,
+                epochs=30, lr=1e-3, save_dir="checkpoints"):
+
+    os.makedirs(save_dir, exist_ok=True)
+    criterion  = FocalLoss(gamma=2.0)
+    optimizer  = optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
+    scheduler  = optim.lr_scheduler.CosineAnnealingWarmRestarts(optimizer, T_0=10, T_mult=2)
+    scaler     = torch.amp.GradScaler("cpu", enabled=False)
+
+    best_f1, patience, no_improve = 0.0, 7, 0
+    history = {"train_loss": [], "val_loss": [], "train_acc": [], "val_acc": [], "val_f1": []}
+
+    print(f"\n{'='*55}")
+    print(f"  Training: {model_name}  |  Epochs: {epochs}  |  LR: {lr}")
+    print(f"{'='*55}")
+
+    for epoch in range(1, epochs + 1):
+        t0 = time.time()
+        train_loss, train_acc = train_one_epoch(model, train_loader, criterion, optimizer, scaler)
+        val_loss,   val_acc, val_f1, preds, labels = evaluate(model, val_loader, criterion)
+        scheduler.step()
+
+        history["train_loss"].append(train_loss)
