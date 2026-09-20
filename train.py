@@ -205,3 +205,37 @@ def train_one_epoch(model, loader, criterion, optimizer, scaler):
 
         with torch.amp.autocast("cpu", enabled=False):
             outputs = model(images)
+            if isinstance(outputs, tuple):
+                outputs = outputs[0]
+            # For ensemble, convert log-softmax
+            if outputs.min() >= 0:  # probabilities
+                loss = nn.NLLLoss()(torch.log(outputs + 1e-9), labels)
+            else:
+                loss = criterion(outputs, labels)
+
+        optimizer.zero_grad()
+        scaler.scale(loss).backward()
+        scaler.unscale_(optimizer)
+        torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+        scaler.step(optimizer)
+        scaler.update()
+
+        total_loss += loss.item() * images.size(0)
+        preds       = outputs.argmax(dim=1)
+        correct    += (preds == labels).sum().item()
+        total      += images.size(0)
+
+    return total_loss / total, 100.0 * correct / total
+
+
+@torch.no_grad()
+def evaluate(model, loader, criterion):
+    model.eval()
+    total_loss, correct, total = 0.0, 0, 0
+    all_preds, all_labels = [], []
+
+    for images, labels in tqdm(loader, desc="  Val  ", leave=False):
+        images, labels = images.to(DEVICE), labels.to(DEVICE)
+        outputs = model(images)
+        if isinstance(outputs, tuple):
+            outputs = outputs[0]
