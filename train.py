@@ -278,3 +278,42 @@ def train_model(model, train_loader, val_loader, model_name,
         scheduler.step()
 
         history["train_loss"].append(train_loss)
+        history["val_loss"].append(val_loss)
+        history["train_acc"].append(train_acc)
+        history["val_acc"].append(val_acc)
+        history["val_f1"].append(val_f1)
+
+        improved = ""
+        if val_f1 > best_f1:
+            best_f1 = val_f1
+            no_improve = 0
+            torch.save(model.state_dict(),
+                       os.path.join(save_dir, f"{model_name}_best.pt"))
+            improved = "  ✓ saved"
+        else:
+            no_improve += 1
+
+        print(
+            f"  Epoch {epoch:3d}/{epochs} | "
+            f"Loss {train_loss:.4f}/{val_loss:.4f} | "
+            f"Acc {train_acc:.1f}%/{val_acc:.1f}% | "
+            f"F1 {val_f1:.4f} | "
+            f"{time.time()-t0:.1f}s{improved}"
+        )
+
+        if no_improve >= patience:
+            print(f"  [Early Stop] No improvement for {patience} epochs.")
+            break
+
+    # Final metrics
+    print(f"\n  Best macro-F1: {best_f1:.4f}")
+    present = sorted(set(labels)); print(classification_report(labels, preds, target_names=[STRESS_CLASSES[i] for i in present], labels=present))
+
+    # Save history
+    with open(os.path.join(save_dir, f"{model_name}_history.json"), "w") as f:
+        json.dump(history, f, indent=2)
+
+    plot_training_curves(history, model_name, save_dir)
+    plot_confusion_matrix(labels, preds, model_name, save_dir)
+
+    return best_f1
