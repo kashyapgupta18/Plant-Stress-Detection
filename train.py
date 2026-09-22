@@ -317,3 +317,38 @@ def train_model(model, train_loader, val_loader, model_name,
     plot_confusion_matrix(labels, preds, model_name, save_dir)
 
     return best_f1
+
+
+def plot_training_curves(history, model_name, save_dir):
+    fig, axes = plt.subplots(1, 3, figsize=(15, 4))
+    fig.suptitle(f"PhytoSense — {model_name} Training", fontsize=13)
+
+    for ax, (key1, key2, title) in zip(axes, [
+        ("train_loss", "val_loss", "Loss"),
+        ("train_acc",  "val_acc",  "Accuracy (%)"),
+        (None,         "val_f1",   "Validation Macro-F1"),
+    ]):
+        if key1:
+            ax.plot(history[key1], label="Train")
+        ax.plot(history[key2], label="Val")
+        ax.set_title(title); ax.legend(); ax.grid(alpha=0.3)
+
+    plt.tight_layout()
+    plt.savefig(os.path.join(save_dir, f"{model_name}_curves.png"), dpi=120)
+    plt.close()
+
+
+def plot_confusion_matrix(labels, preds, model_name, save_dir):
+    cm = confusion_matrix(labels, preds)
+    fig, ax = plt.subplots(figsize=(8, 6))
+    sns.heatmap(cm, annot=True, fmt="d", cmap="Greens",
+                xticklabels=STRESS_CLASSES, yticklabels=STRESS_CLASSES, ax=ax)
+    ax.set_xlabel("Predicted"); ax.set_ylabel("True")
+    ax.set_title(f"Confusion Matrix — {model_name}")
+    plt.tight_layout()
+    plt.savefig(os.path.join(save_dir, f"{model_name}_confusion.png"), dpi=120)
+    plt.close()
+
+
+# ─────────────────────────────────────────────
+# MAIN
