@@ -352,3 +352,37 @@ def plot_confusion_matrix(labels, preds, model_name, save_dir):
 
 # ─────────────────────────────────────────────
 # MAIN
+# ─────────────────────────────────────────────
+
+def main():
+    parser = argparse.ArgumentParser(description="PhytoSense Training")
+    parser.add_argument("--data_dir",   type=str, default="data/PlantVillage")
+    parser.add_argument("--save_dir",   type=str, default="checkpoints")
+    parser.add_argument("--model",      type=str, default="all",
+                        choices=["cnn", "resnet50", "efficientnet", "ensemble", "all"])
+    parser.add_argument("--epochs",     type=int, default=30)
+    parser.add_argument("--batch_size", type=int, default=32)
+    parser.add_argument("--lr",         type=float, default=1e-3)
+    parser.add_argument("--val_split",  type=float, default=0.2)
+    args = parser.parse_args()
+
+    # Build dataset
+    full_dataset = PlantStressDataset(args.data_dir, transform=TRAIN_TRANSFORMS)
+    n_val  = int(len(full_dataset) * args.val_split)
+    n_train = len(full_dataset) - n_val
+    train_ds, val_ds = random_split(
+        full_dataset, [n_train, n_val],
+        generator=torch.Generator().manual_seed(SEED)
+    )
+    # Apply val transforms to val set
+    val_ds.dataset.transform = VAL_TRANSFORMS
+
+    train_loader = DataLoader(train_ds, batch_size=args.batch_size,
+                              shuffle=True, num_workers=0, pin_memory=False)
+    val_loader   = DataLoader(val_ds,   batch_size=args.batch_size,
+                              shuffle=False, num_workers=0, pin_memory=False
+)
+
+    results = {}
+
+    # Train individual models
