@@ -386,3 +386,29 @@ def main():
     results = {}
 
     # Train individual models
+    if args.model in ("cnn", "all"):
+        cnn = PlantStressCNN().to(DEVICE)
+        f1  = train_model(cnn, train_loader, val_loader, "CNN",
+                          args.epochs, args.lr, args.save_dir)
+        results["CNN"] = f1
+
+    if args.model in ("resnet50", "all"):
+        resnet = ResNet50Stress().to(DEVICE)
+        f1     = train_model(resnet, train_loader, val_loader, "ResNet50",
+                             args.epochs, args.lr * 0.1, args.save_dir)
+        results["ResNet50"] = f1
+
+    if args.model in ("efficientnet", "all"):
+        effnet = EfficientNetB3Stress().to(DEVICE)
+        f1     = train_model(effnet, train_loader, val_loader, "EfficientNet",
+                             args.epochs, args.lr * 0.1, args.save_dir)
+        results["EfficientNet"] = f1
+
+    # Ensemble fine-tune (load best checkpoints)
+    if args.model in ("ensemble", "all"):
+        cnn    = PlantStressCNN().to(DEVICE)
+        resnet = ResNet50Stress().to(DEVICE)
+        effnet = EfficientNetB3Stress().to(DEVICE)
+
+        for m, name in [(cnn, "CNN"), (resnet, "ResNet50"), (effnet, "EfficientNet")]:
+            ckpt = os.path.join(args.save_dir, f"{name}_best.pt")
