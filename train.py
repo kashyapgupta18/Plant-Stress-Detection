@@ -412,3 +412,21 @@ def main():
 
         for m, name in [(cnn, "CNN"), (resnet, "ResNet50"), (effnet, "EfficientNet")]:
             ckpt = os.path.join(args.save_dir, f"{name}_best.pt")
+            if os.path.exists(ckpt):
+                m.load_state_dict(torch.load(ckpt, map_location=DEVICE))
+                print(f"[Ensemble] Loaded {name} from {ckpt}")
+
+        ensemble = PhytoSenseEnsemble(cnn, resnet, effnet).to(DEVICE)
+        f1 = train_model(ensemble, train_loader, val_loader, "Ensemble",
+                         epochs=10, lr=1e-4, save_dir=args.save_dir)
+        results["Ensemble"] = f1
+
+    print("\n" + "="*55)
+    print("  FINAL RESULTS SUMMARY")
+    print("="*55)
+    for model_name, f1 in results.items():
+        print(f"  {model_name:15s}: Macro-F1 = {f1:.4f}")
+
+
+if __name__ == "__main__":
+    main()
