@@ -53,3 +53,27 @@ class GradCAM:
 
         if class_idx is None:
             class_idx = output.argmax(dim=1).item()
+
+        self.model.zero_grad()
+        output[0, class_idx].backward(retain_graph=True)
+
+        # Global Average Pool the gradients
+        weights = self.gradients.mean(dim=(2, 3), keepdim=True)  # (1, C, 1, 1)
+        cam     = (weights * self.activations).sum(dim=1, keepdim=True)  # (1, 1, H, W)
+        cam     = F.relu(cam)
+        cam     = cam.squeeze().cpu().numpy()
+
+        # Normalise to [0, 1]
+        if cam.max() > cam.min():
+            cam = (cam - cam.min()) / (cam.max() - cam.min())
+        return cam, class_idx
+
+
+class GradCAMPlusPlus(GradCAM):
+    """Grad-CAM++ for sharper, more precise localization."""
+
+    def generate(self, input_tensor, class_idx=None):
+        self.model.eval()
+        output = self.model(input_tensor)
+        if isinstance(output, tuple):
+            output = output[0]
