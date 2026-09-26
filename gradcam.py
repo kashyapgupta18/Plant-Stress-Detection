@@ -27,3 +27,29 @@ class GradCAM:
         self._register_hooks()
 
     def _register_hooks(self):
+        def forward_hook(module, input, output):
+            self.activations = output.detach()
+
+        def backward_hook(module, grad_input, grad_output):
+            self.gradients = grad_output[0].detach()
+
+        self.target_layer.register_forward_hook(forward_hook)
+        self.target_layer.register_full_backward_hook(backward_hook)
+
+    def generate(self, input_tensor, class_idx=None):
+        """
+        Args:
+            input_tensor: (1, 3, H, W) normalised image tensor.
+            class_idx: target class index. If None, uses predicted class.
+        Returns:
+            heatmap: (H, W) numpy array in [0, 1].
+        """
+        self.model.eval()
+        output = self.model(input_tensor)
+
+        # Handle ensemble output tuple
+        if isinstance(output, tuple):
+            output = output[0]
+
+        if class_idx is None:
+            class_idx = output.argmax(dim=1).item()
