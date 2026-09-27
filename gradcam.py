@@ -77,3 +77,27 @@ class GradCAMPlusPlus(GradCAM):
         output = self.model(input_tensor)
         if isinstance(output, tuple):
             output = output[0]
+        if class_idx is None:
+            class_idx = output.argmax(dim=1).item()
+
+        self.model.zero_grad()
+        score = output[0, class_idx]
+        score.backward(retain_graph=True)
+
+        grads        = self.gradients                        # (1, C, H, W)
+        activations  = self.activations                      # (1, C, H, W)
+
+        # Grad-CAM++ weights
+        alpha_num   = grads ** 2
+        alpha_denom = 2 * grads ** 2 + (activations * grads ** 3).sum(dim=(2, 3), keepdim=True) + 1e-7
+        alpha       = alpha_num / alpha_denom
+        weights     = (alpha * F.relu(score.exp() * grads)).sum(dim=(2, 3), keepdim=True)
+
+        cam = (weights * activations).sum(dim=1, keepdim=True)
+        cam = F.relu(cam).squeeze().cpu().numpy()
+
+        if cam.max() > cam.min():
+            cam = (cam - cam.min()) / (cam.max() - cam.min())
+        return cam, class_idx
+
+
