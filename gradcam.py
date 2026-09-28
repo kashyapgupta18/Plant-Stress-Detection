@@ -101,3 +101,29 @@ class GradCAMPlusPlus(GradCAM):
         return cam, class_idx
 
 
+def get_target_layer(model_name: str, model):
+    """Returns the last convolutional layer for each architecture."""
+    if model_name == "CNN":
+        return model.stage4[0].pw          # last pointwise conv
+    elif model_name == "ResNet50":
+        return model.model.layer4[-1].conv3
+    elif model_name == "EfficientNet":
+        return model.model.features[-1][0]  # last conv in features
+    raise ValueError(f"Unknown model: {model_name}")
+
+
+def overlay_heatmap(image_np: np.ndarray, cam: np.ndarray,
+                    alpha: float = 0.45, colormap=cv2.COLORMAP_JET) -> np.ndarray:
+    """
+    Overlays Grad-CAM heatmap onto original image.
+    Args:
+        image_np: (H, W, 3) uint8 BGR image.
+        cam:      (H, W) float32 array in [0, 1].
+    Returns:
+        overlay:  (H, W, 3) uint8 BGR with heatmap.
+    """
+    h, w = image_np.shape[:2]
+    cam_resized = cv2.resize(cam, (w, h))
+    heatmap     = cv2.applyColorMap(np.uint8(255 * cam_resized), colormap)
+    overlay     = cv2.addWeighted(image_np, 1 - alpha, heatmap, alpha, 0)
+    return overlay
