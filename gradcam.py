@@ -127,3 +127,23 @@ def overlay_heatmap(image_np: np.ndarray, cam: np.ndarray,
     heatmap     = cv2.applyColorMap(np.uint8(255 * cam_resized), colormap)
     overlay     = cv2.addWeighted(image_np, 1 - alpha, heatmap, alpha, 0)
     return overlay
+
+
+def generate_multi_model_gradcam(
+    models_dict: dict,
+    input_tensor: torch.Tensor,
+    original_image: np.ndarray,
+    class_idx: int = None,
+    save_path: str = None,
+    use_plusplus: bool = True,
+) -> dict:
+    """
+    Novel: Generates Grad-CAM for ALL 3 models side-by-side for comparison.
+    Shows which regions each architecture focuses on.
+
+    Args:
+        models_dict: {"CNN": model, "ResNet50": model, "EfficientNet": model}
+        input_tensor: preprocessed (1, 3, 224, 224)
+        original_image: raw (H, W, 3) BGR numpy array
+        class_idx: target class (None = predicted)
+        save_path: save figure if provided
