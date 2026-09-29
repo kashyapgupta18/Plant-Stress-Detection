@@ -147,3 +147,23 @@ def generate_multi_model_gradcam(
         original_image: raw (H, W, 3) BGR numpy array
         class_idx: target class (None = predicted)
         save_path: save figure if provided
+    Returns:
+        cams: dict of {model_name: (H, W) cam array}
+    """
+    GradCAMClass = GradCAMPlusPlus if use_plusplus else GradCAM
+    results      = {}
+
+    fig, axes = plt.subplots(1, len(models_dict) + 1, figsize=(5 * (len(models_dict) + 1), 5))
+    fig.patch.set_facecolor("#060d08")
+
+    # Original image
+    axes[0].imshow(cv2.cvtColor(original_image, cv2.COLOR_BGR2RGB))
+    axes[0].set_title("Original", color="#00ff66", fontsize=12, pad=10)
+    axes[0].axis("off")
+
+    for ax, (name, model) in zip(axes[1:], models_dict.items()):
+        target_layer = get_target_layer(name, model)
+        gcam         = GradCAMClass(model, target_layer)
+        cam, pred_cls = gcam.generate(input_tensor, class_idx)
+        results[name] = cam
+
