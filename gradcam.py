@@ -167,3 +167,21 @@ def generate_multi_model_gradcam(
         cam, pred_cls = gcam.generate(input_tensor, class_idx)
         results[name] = cam
 
+        overlay = overlay_heatmap(original_image.copy(), cam)
+        ax.imshow(cv2.cvtColor(overlay, cv2.COLOR_BGR2RGB))
+        ax.set_title(f"{name}\n(Grad-CAM++)", color="#00cc55", fontsize=10, pad=10)
+        ax.axis("off")
+
+    plt.suptitle("PhytoSense — Multi-Model Grad-CAM Comparison",
+                 color="#00ff66", fontsize=14, fontweight="bold", y=1.02)
+    plt.tight_layout()
+
+    if save_path:
+        plt.savefig(save_path, dpi=150, bbox_inches="tight",
+                    facecolor=fig.get_facecolor())
+        print(f"[Grad-CAM] Saved to {save_path}")
+
+    plt.show()
+    return results
+
+
