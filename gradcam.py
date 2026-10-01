@@ -185,3 +185,15 @@ def generate_multi_model_gradcam(
     return results
 
 
+def generate_severity_heatmap(cam: np.ndarray, threshold_mild=0.3,
+                               threshold_moderate=0.55, threshold_severe=0.75):
+    """
+    Novel: Converts Grad-CAM activation into 3-level severity map.
+    Returns coloured severity mask.
+    """
+    severity_map = np.zeros((*cam.shape, 3), dtype=np.uint8)
+    severity_map[cam >= threshold_severe]   = [255, 50,  50]   # Red   — Severe
+    severity_map[(cam >= threshold_moderate) & (cam < threshold_severe)] = [255, 165, 0]   # Orange — Moderate
+    severity_map[(cam >= threshold_mild)     & (cam < threshold_moderate)] = [255, 235, 60]  # Yellow — Mild
+    severity_map[cam < threshold_mild]      = [80,  200, 120]  # Green  — Healthy
+    return severity_map
