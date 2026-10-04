@@ -61,3 +61,35 @@ def load_models(checkpoint_dir: str = "checkpoints") -> dict:
 def preprocess_image(image_path: str):
     """Returns (tensor, numpy_bgr) pair."""
     img_pil = Image.open(image_path).convert("RGB")
+    img_np  = np.array(img_pil)
+    img_bgr = cv2.cvtColor(img_np, cv2.COLOR_RGB2BGR)
+    tensor  = TRANSFORM(image=img_np)["image"].unsqueeze(0).to(DEVICE)
+    return tensor, img_bgr, img_np
+
+
+@torch.no_grad()
+def predict_single_model(model, tensor):
+    """Run single-model inference."""
+    model.eval()
+    output = model(tensor)
+    if isinstance(output, tuple):
+        output = output[0]
+    if output.min() < 0:  # logits
+        probs = torch.softmax(output, dim=-1)
+    else:
+        probs = output
+    confidence, idx = probs.max(dim=-1)
+    return {
+        "prediction":    STRESS_CLASSES[idx.item()],
+        "confidence":    round(confidence.item() * 100, 1),
+        "probabilities": {
+            cls: round(p * 100, 1)
+            for cls, p in zip(STRESS_CLASSES, probs[0].tolist())
+        },
+    }
+
+
+def run_ensemble_inference(models_dict: dict, tensor):
+    """
+    Novel: Weighted ensemble with per-model results.
+    Returns full inference report.
