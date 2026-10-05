@@ -125,3 +125,29 @@ def run_ensemble_inference(models_dict: dict, tensor):
         },
         "treatments": [
             {"title": t[0], "description": t[1], "urgency": t[2]}
+            for t in treatments
+        ],
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--image",       required=True, help="Path to leaf image")
+    parser.add_argument("--checkpoint",  default="checkpoints")
+    parser.add_argument("--gradcam",     action="store_true", help="Generate Grad-CAM heatmaps")
+    parser.add_argument("--severity",    action="store_true", help="Show severity colour map")
+    parser.add_argument("--output_dir",  default="outputs")
+    parser.add_argument("--json_output", action="store_true", help="Print results as JSON")
+    args = parser.parse_args()
+
+    import os
+    os.makedirs(args.output_dir, exist_ok=True)
+
+    # Load
+    print("[PhytoSense] Loading models...")
+    models = load_models(args.checkpoint)
+
+    # Preprocess
+    tensor, img_bgr, img_rgb = preprocess_image(args.image)
+
+    # Inference
