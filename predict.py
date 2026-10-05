@@ -93,3 +93,35 @@ def run_ensemble_inference(models_dict: dict, tensor):
     """
     Novel: Weighted ensemble with per-model results.
     Returns full inference report.
+    """
+    individual = {}
+    all_probs  = []
+    weights    = [0.25, 0.35, 0.40]  # CNN, ResNet50, EfficientNet
+
+    for (name, model), weight in zip(models_dict.items(), weights):
+        result = predict_single_model(model, tensor)
+        individual[name] = result
+        probs  = torch.tensor(list(result["probabilities"].values()))
+        all_probs.append(probs * weight)
+
+    ensemble_probs = torch.stack(all_probs).sum(dim=0)
+    conf, idx      = ensemble_probs.max(dim=-1)
+    stress_class   = STRESS_CLASSES[idx.item()]
+    confidence     = round(conf.item(), 1)
+
+    severity        = SeverityEstimator.estimate(stress_class, conf.item())
+    affected_pct    = SeverityEstimator.get_affected_percentage(conf.item(), stress_class)
+    treatments      = TREATMENT_DB.get(stress_class, [])
+
+    return {
+        "stress_type":        stress_class,
+        "ensemble_confidence": confidence,
+        "severity":           severity,
+        "affected_percentage": affected_pct,
+        "individual_models":  individual,
+        "ensemble_probabilities": {
+            cls: round(p.item() * 100, 1)
+            for cls, p in zip(STRESS_CLASSES, ensemble_probs)
+        },
+        "treatments": [
+            {"title": t[0], "description": t[1], "urgency": t[2]}
