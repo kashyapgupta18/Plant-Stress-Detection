@@ -151,3 +151,24 @@ def main():
     tensor, img_bgr, img_rgb = preprocess_image(args.image)
 
     # Inference
+    print("[PhytoSense] Running ensemble inference...")
+    report = run_ensemble_inference(models, tensor)
+
+    # Print results
+    if args.json_output:
+        print(json.dumps(report, indent=2))
+    else:
+        print("\n" + "="*55)
+        print("  PHYTOSENSE AI — ANALYSIS REPORT")
+        print("="*55)
+        print(f"  Stress Type    : {report['stress_type']}")
+        print(f"  Severity       : {report['severity']}")
+        print(f"  Confidence     : {report['ensemble_confidence']}%")
+        print(f"  Area Affected  : {report['affected_percentage']}%")
+        print("\n  Individual Model Votes:")
+        for name, res in report["individual_models"].items():
+            print(f"    {name:15s}: {res['prediction']:22s} ({res['confidence']}%)")
+        print("\n  Treatments:")
+        for t in report["treatments"]:
+            print(f"    [{t['urgency']:8s}] {t['title']}: {t['description'][:60]}...")
+        print("="*55)
