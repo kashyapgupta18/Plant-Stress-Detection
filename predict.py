@@ -172,3 +172,24 @@ def main():
         for t in report["treatments"]:
             print(f"    [{t['urgency']:8s}] {t['title']}: {t['description'][:60]}...")
         print("="*55)
+
+    # Grad-CAM
+    if args.gradcam:
+        print("[PhytoSense] Generating Grad-CAM visualizations...")
+        save_path = os.path.join(args.output_dir, "gradcam_comparison.png")
+        generate_multi_model_gradcam(
+            models, tensor, img_bgr,
+            class_idx=None,
+            save_path=save_path,
+            use_plusplus=True,
+        )
+
+    # Severity heatmap
+    if args.severity:
+        from gradcam import GradCAMPlusPlus, get_target_layer
+        print("[PhytoSense] Generating severity heatmap...")
+        target_layer = get_target_layer("EfficientNet", models["EfficientNet"])
+        gcam         = GradCAMPlusPlus(models["EfficientNet"], target_layer)
+        cam, _       = gcam.generate(tensor)
+        sev_map      = generate_severity_heatmap(
+            cv2.resize(cam, (img_bgr.shape[1], img_bgr.shape[0]))
