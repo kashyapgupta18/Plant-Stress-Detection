@@ -1,3 +1,6 @@
 # Plant Stress Detection
 
-AI-driven crop stress diagnosis using deep learning ensembles and Grad-CAM explainability.
+## CLI Usage
+```bash
+python predict.py --image leaf.jpg --model ensemble
+```
