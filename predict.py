@@ -193,3 +193,21 @@ def main():
         cam, _       = gcam.generate(tensor)
         sev_map      = generate_severity_heatmap(
             cv2.resize(cam, (img_bgr.shape[1], img_bgr.shape[0]))
+        )
+        import matplotlib.pyplot as plt
+        fig, axes = plt.subplots(1, 3, figsize=(15, 5))
+        axes[0].imshow(img_rgb);               axes[0].set_title("Original");          axes[0].axis("off")
+        axes[1].imshow(sev_map);               axes[1].set_title("Severity Map");      axes[1].axis("off")
+        axes[2].imshow(img_rgb); axes[2].imshow(sev_map, alpha=0.5)
+        axes[2].set_title("Overlay");          axes[2].axis("off")
+        plt.suptitle(f"Severity: {report['severity']} | {report['stress_type']}", fontsize=13)
+        plt.tight_layout()
+        sev_path = os.path.join(args.output_dir, "severity_map.png")
+        plt.savefig(sev_path, dpi=120); plt.close()
+        print(f"  Saved severity map → {sev_path}")
+
+    return report
+
+
+if __name__ == "__main__":
+    main()
