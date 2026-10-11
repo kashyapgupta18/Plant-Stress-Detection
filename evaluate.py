@@ -109,3 +109,65 @@ def get_ensemble_predictions(models_dict, loader):
     return all_labels, ens_preds
 
 print("\n[3/5] Running inference on all models...")
+results = {}
+for name, model in MODELS.items():
+    print(f"\n  → {name}")
+    labels, preds, probs = get_predictions(model, val_loader)
+    results[name] = {"labels": labels, "preds": preds, "probs": probs}
+
+print("\n  → Ensemble")
+ens_labels, ens_preds = get_ensemble_predictions(MODELS, val_loader)
+results["Ensemble"] = {"labels": ens_labels, "preds": ens_preds}
+
+# ── Metrics ───────────────────────────────────────────────────
+print("\n[4/5] Computing metrics...")
+metrics_summary = {}
+
+for name, res in results.items():
+    labels, preds = res["labels"], res["preds"]
+    acc  = round(accuracy_score(labels, preds) * 100, 2)
+    f1   = round(f1_score(labels, preds, average="macro", zero_division=0), 4)
+    prec = round(precision_score(labels, preds, average="macro", zero_division=0), 4)
+    rec  = round(recall_score(labels, preds, average="macro", zero_division=0), 4)
+
+    # Per-class metrics
+    report = classification_report(
+        labels, preds,
+        target_names=STRESS_CLASSES,
+        output_dict=True,
+        zero_division=0
+    )
+    per_class = {
+        cls: {
+            "precision": round(report[cls]["precision"], 4),
+            "recall":    round(report[cls]["recall"], 4),
+            "f1":        round(report[cls]["f1-score"], 4),
+            "support":   int(report[cls]["support"])
+        }
+        for cls in STRESS_CLASSES if cls in report
+    }
+
+    metrics_summary[name] = {
+        "accuracy":  acc,
+        "macro_f1":  f1,
+        "precision": prec,
+        "recall":    rec,
+        "per_class": per_class
+    }
+
+    print(f"\n  {name}:")
+    print(f"    Accuracy  : {acc}%")
+    print(f"    Macro F1  : {f1}")
+    print(f"    Precision : {prec}")
+    print(f"    Recall    : {rec}")
+    print(f"    Per-class F1:")
+    for cls, m in per_class.items():
+        print(f"      {cls:25s}: F1={m['f1']:.4f}  P={m['precision']:.4f}  R={m['recall']:.4f}")
+
+# Save JSON report
+with open(OUTPUT_DIR / "metrics_report.json", "w") as f:
+    json.dump(metrics_summary, f, indent=2)
+print(f"\n  Saved metrics → {OUTPUT_DIR / 'metrics_report.json'}")
+
+# ── PLOTS ─────────────────────────────────────────────────────
+print("\n[5/5] Generating visualisation charts...")
