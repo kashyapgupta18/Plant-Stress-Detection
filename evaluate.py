@@ -50,3 +50,62 @@ full_ds = PlantStressDataset("data/PlantVillage", transform=VAL_TRANSFORMS)
 n_val   = int(len(full_ds) * 0.2)
 n_train = len(full_ds) - n_val
 _, val_ds = torch.utils.data.random_split(
+    full_ds, [n_train, n_val],
+    generator=torch.Generator().manual_seed(42)
+)
+val_loader = DataLoader(val_ds, batch_size=16, shuffle=False, num_workers=0)
+print(f"  Validation samples: {len(val_ds)}")
+
+# ── Load Models ───────────────────────────────────────────────
+print("\n[2/5] Loading trained models...")
+MODELS = {}
+for name, cls in [
+    ("CNN", PlantStressCNN),
+    ("ResNet50", ResNet50Stress),
+    ("EfficientNet", EfficientNetB3Stress)
+]:
+    m = cls().to(DEVICE).eval()
+    ck = CHECKPOINT / f"{name}_best.pt"
+    if ck.exists():
+        m.load_state_dict(torch.load(ck, map_location=DEVICE))
+        print(f"  ✓ {name} loaded")
+    else:
+        print(f"  ✗ {name} checkpoint not found — skipping")
+    MODELS[name] = m
+
+# ── Inference ─────────────────────────────────────────────────
+@torch.no_grad()
+def get_predictions(model, loader):
+    all_preds, all_labels, all_probs = [], [], []
+    for images, labels in tqdm(loader, desc="  Evaluating", leave=False):
+        images = images.to(DEVICE)
+        out = model(images)
+        if isinstance(out, tuple): out = out[0]
+        probs = torch.softmax(out, dim=-1) if out.min() < 0 else out
+        preds = probs.argmax(dim=-1)
+        all_preds.extend(preds.cpu().tolist())
+        all_labels.extend(labels.tolist())
+        all_probs.extend(probs.cpu().tolist())
+    return all_labels, all_preds, all_probs
+
+# ── Ensemble Predictions ──────────────────────────────────────
+@torch.no_grad()
+def get_ensemble_predictions(models_dict, loader):
+    weights = [0.25, 0.35, 0.40]
+    all_labels, ens_preds = [], []
+    all_probs_list = [[] for _ in models_dict]
+
+    for images, labels in tqdm(loader, desc="  Ensemble", leave=False):
+        images = images.to(DEVICE)
+        all_labels.extend(labels.tolist())
+        batch_probs = []
+        for (name, model), w in zip(models_dict.items(), weights):
+            out = model(images)
+            if isinstance(out, tuple): out = out[0]
+            probs = torch.softmax(out, dim=-1) if out.min() < 0 else out
+            batch_probs.append(probs * w)
+        ens = torch.stack(batch_probs).sum(0)
+        ens_preds.extend(ens.argmax(dim=-1).cpu().tolist())
+    return all_labels, ens_preds
+
+print("\n[3/5] Running inference on all models...")
