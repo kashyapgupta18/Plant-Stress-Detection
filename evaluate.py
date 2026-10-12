@@ -171,3 +171,65 @@ print(f"\n  Saved metrics → {OUTPUT_DIR / 'metrics_report.json'}")
 
 # ── PLOTS ─────────────────────────────────────────────────────
 print("\n[5/5] Generating visualisation charts...")
+
+DARK_BG   = "#0a1a0e"
+CARD_BG   = "#0d2010"
+GREEN     = "#00cc55"
+MUTED     = "#4a7a55"
+AXIS_COL  = "#6aaa78"
+
+def apply_dark_style(fig, axes_list):
+    fig.patch.set_facecolor(DARK_BG)
+    for ax in axes_list:
+        ax.set_facecolor(CARD_BG)
+        ax.tick_params(colors=AXIS_COL, labelsize=8)
+        for sp in ax.spines.values():
+            sp.set_color("#1e4a28")
+        ax.xaxis.label.set_color(AXIS_COL)
+        ax.yaxis.label.set_color(AXIS_COL)
+        ax.title.set_color(GREEN)
+
+# ── Plot 1: Confusion Matrices (2×2 grid) ─────────────────────
+fig, axes = plt.subplots(2, 2, figsize=(16, 13))
+fig.suptitle("PhytoSense AI — Confusion Matrices", color=GREEN, fontsize=15, fontweight="bold", y=1.01)
+fig.patch.set_facecolor(DARK_BG)
+
+model_names = ["CNN", "ResNet50", "EfficientNet", "Ensemble"]
+positions   = [(0,0), (0,1), (1,0), (1,1)]
+
+for mn, (r, c) in zip(model_names, positions):
+    ax  = axes[r][c]
+    res = results[mn]
+    cm  = confusion_matrix(res["labels"], res["preds"])
+    cm_pct = cm.astype(float) / cm.sum(axis=1, keepdims=True) * 100
+
+    sns.heatmap(
+        cm_pct, annot=True, fmt=".1f", cmap="Greens",
+        xticklabels=[c[:8] for c in STRESS_CLASSES],
+        yticklabels=[c[:8] for c in STRESS_CLASSES],
+        ax=ax, cbar=False,
+        annot_kws={"size": 9},
+        linewidths=0.5, linecolor="#1e4a28"
+    )
+    acc = metrics_summary[mn]["accuracy"]
+    f1  = metrics_summary[mn]["macro_f1"]
+    ax.set_title(f"{mn}  |  Acc: {acc}%  |  F1: {f1}", color=GREEN, fontsize=11, pad=8)
+    ax.set_xlabel("Predicted", color=AXIS_COL, fontsize=9)
+    ax.set_ylabel("True", color=AXIS_COL, fontsize=9)
+    ax.tick_params(colors=AXIS_COL, labelsize=8)
+    ax.set_facecolor(CARD_BG)
+    for sp in ax.spines.values(): sp.set_color("#1e4a28")
+
+plt.tight_layout(pad=2)
+plt.savefig(OUTPUT_DIR / "confusion_matrices.png", dpi=150, bbox_inches="tight",
+            facecolor=DARK_BG)
+plt.close()
+print("  ✓ confusion_matrices.png")
+
+# ── Plot 2: Per-Class F1 Comparison ───────────────────────────
+fig, ax = plt.subplots(figsize=(13, 6))
+fig.patch.set_facecolor(DARK_BG)
+ax.set_facecolor(CARD_BG)
+
+x      = np.arange(len(STRESS_CLASSES))
+width  = 0.2
