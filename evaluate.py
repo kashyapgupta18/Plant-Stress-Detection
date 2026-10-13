@@ -233,3 +233,52 @@ ax.set_facecolor(CARD_BG)
 
 x      = np.arange(len(STRESS_CLASSES))
 width  = 0.2
+colors = [GREEN, "#00b4a0", "#f5c518", "#ff9800"]
+
+for i, (mn, col) in enumerate(zip(model_names, colors)):
+    f1s = [metrics_summary[mn]["per_class"].get(cls, {}).get("f1", 0) for cls in STRESS_CLASSES]
+    bars = ax.bar(x + i * width, f1s, width, label=mn, color=col, alpha=0.88, edgecolor="none")
+    for bar, val in zip(bars, f1s):
+        if val > 0.05:
+            ax.text(bar.get_x() + bar.get_width()/2, bar.get_height() + 0.01,
+                    f"{val:.2f}", ha="center", va="bottom", fontsize=7, color=col)
+
+ax.set_xlabel("Stress Class", color=AXIS_COL, fontsize=10)
+ax.set_ylabel("F1 Score", color=AXIS_COL, fontsize=10)
+ax.set_title("Per-Class F1 Score — All Models vs Ensemble", color=GREEN, fontsize=12, pad=10)
+ax.set_xticks(x + width * 1.5)
+ax.set_xticklabels(STRESS_CLASSES, rotation=15, ha="right", color=AXIS_COL, fontsize=9)
+ax.set_ylim(0, 1.12)
+ax.yaxis.grid(True, color="#1e4a28", linewidth=0.5)
+ax.set_axisbelow(True)
+ax.tick_params(colors=AXIS_COL)
+for sp in ax.spines.values(): sp.set_color("#1e4a28")
+legend = ax.legend(facecolor=DARK_BG, edgecolor="#1e4a28", labelcolor=AXIS_COL, fontsize=9)
+fig.suptitle("PhytoSense AI — Per-Class F1 Score Comparison", color=GREEN, fontsize=13, fontweight="bold")
+plt.tight_layout()
+plt.savefig(OUTPUT_DIR / "per_class_f1.png", dpi=150, bbox_inches="tight", facecolor=DARK_BG)
+plt.close()
+print("  ✓ per_class_f1.png")
+
+# ── Plot 3: Model Comparison Summary ──────────────────────────
+fig, axes = plt.subplots(1, 3, figsize=(15, 5))
+fig.patch.set_facecolor(DARK_BG)
+fig.suptitle("PhytoSense AI — Model Comparison Summary", color=GREEN, fontsize=13, fontweight="bold")
+
+metrics_to_plot = [
+    ("accuracy",  "Accuracy (%)",  [metrics_summary[m]["accuracy"] for m in model_names]),
+    ("macro_f1",  "Macro F1",      [metrics_summary[m]["macro_f1"] for m in model_names]),
+    ("precision", "Precision",     [metrics_summary[m]["precision"] for m in model_names]),
+]
+bar_colors = [GREEN, "#00b4a0", "#f5c518", "#ff9800"]
+
+for ax, (key, ylabel, vals) in zip(axes, metrics_to_plot):
+    bars = ax.bar(model_names, vals, color=bar_colors, edgecolor="none", width=0.55)
+    for bar, val in zip(bars, vals):
+        ax.text(bar.get_x() + bar.get_width()/2, bar.get_height() + 0.002,
+                f"{val:.3f}" if key != "accuracy" else f"{val:.1f}%",
+                ha="center", va="bottom", fontsize=9, color="white")
+    ax.set_ylabel(ylabel, color=AXIS_COL, fontsize=9)
+    ax.set_title(ylabel, color=GREEN, fontsize=10, pad=8)
+    ax.set_ylim(0, max(vals) * 1.15)
+    ax.set_facecolor(CARD_BG)
