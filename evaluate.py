@@ -282,3 +282,66 @@ for ax, (key, ylabel, vals) in zip(axes, metrics_to_plot):
     ax.set_title(ylabel, color=GREEN, fontsize=10, pad=8)
     ax.set_ylim(0, max(vals) * 1.15)
     ax.set_facecolor(CARD_BG)
+    ax.tick_params(colors=AXIS_COL, labelsize=9)
+    ax.yaxis.grid(True, color="#1e4a28", linewidth=0.5)
+    ax.set_axisbelow(True)
+    for sp in ax.spines.values(): sp.set_color("#1e4a28")
+
+plt.tight_layout(pad=2)
+plt.savefig(OUTPUT_DIR / "model_comparison.png", dpi=150, bbox_inches="tight", facecolor=DARK_BG)
+plt.close()
+print("  ✓ model_comparison.png")
+
+# ── Plot 4: Training History ───────────────────────────────────
+fig, axes = plt.subplots(1, 3, figsize=(15, 5))
+fig.patch.set_facecolor(DARK_BG)
+fig.suptitle("PhytoSense AI — Training History", color=GREEN, fontsize=13, fontweight="bold")
+colors_hist = {
+    "CNN": GREEN, "ResNet50": "#00b4a0", "EfficientNet": "#f5c518"
+}
+for mn, col in colors_hist.items():
+    hist_file = CHECKPOINT / f"{mn}_history.json"
+    if not hist_file.exists():
+        continue
+    with open(hist_file) as f:
+        hist = json.load(f)
+    epochs = range(1, len(hist["val_acc"]) + 1)
+    for ax, (train_key, val_key, title) in zip(axes, [
+        ("train_loss", "val_loss", "Loss"),
+        ("train_acc",  "val_acc",  "Accuracy (%)"),
+        (None,         "val_f1",   "Validation F1"),
+    ]):
+        if train_key:
+            ax.plot(epochs, hist[train_key], "--", color=col, alpha=0.5, linewidth=1.5)
+        ax.plot(epochs, hist[val_key], "-", color=col, label=mn, linewidth=2, marker="o", markersize=4)
+        ax.set_title(title, color=GREEN, fontsize=10)
+        ax.set_facecolor(CARD_BG)
+        ax.tick_params(colors=AXIS_COL, labelsize=8)
+        ax.yaxis.grid(True, color="#1e4a28", linewidth=0.5)
+        ax.set_axisbelow(True)
+        for sp in ax.spines.values(): sp.set_color("#1e4a28")
+        legend = ax.legend(facecolor=DARK_BG, edgecolor="#1e4a28", labelcolor=AXIS_COL, fontsize=8)
+
+plt.tight_layout(pad=2)
+plt.savefig(OUTPUT_DIR / "training_history.png", dpi=150, bbox_inches="tight", facecolor=DARK_BG)
+plt.close()
+print("  ✓ training_history.png")
+
+# ── Final Summary ─────────────────────────────────────────────
+print("\n" + "=" * 60)
+print("  EVALUATION COMPLETE")
+print("=" * 60)
+print(f"\n  Output folder: {OUTPUT_DIR.absolute()}")
+print("\n  Files generated:")
+for f in sorted(OUTPUT_DIR.glob("*.png")):
+    print(f"    ✓ {f.name}")
+for f in sorted(OUTPUT_DIR.glob("*.json")):
+    print(f"    ✓ {f.name}")
+
+print("\n  FINAL RESULTS:")
+print(f"  {'Model':15s} {'Accuracy':>10s} {'Macro F1':>10s} {'Precision':>10s} {'Recall':>10s}")
+print("  " + "-" * 55)
+for mn in model_names:
+    m = metrics_summary[mn]
+    print(f"  {mn:15s} {m['accuracy']:>9.2f}% {m['macro_f1']:>10.4f} {m['precision']:>10.4f} {m['recall']:>10.4f}")
+print("=" * 60)
