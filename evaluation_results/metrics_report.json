@@ -1,0 +1,154 @@
+{
+  "CNN": {
+    "accuracy": 95.44,
+    "macro_f1": 0.9383,
+    "precision": 0.9617,
+    "recall": 0.9279,
+    "per_class": {
+      "Healthy": {
+        "precision": 0.8635,
+        "recall": 0.9985,
+        "f1": 0.9261,
+        "support": 659
+      },
+      "Leaf Disease": {
+        "precision": 0.968,
+        "recall": 0.9661,
+        "f1": 0.9671,
+        "support": 2476
+      },
+      "Drought Stress": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 313
+      },
+      "Nutrient Deficiency": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 357
+      },
+      "Pest Damage": {
+        "precision": 0.9772,
+        "recall": 0.6751,
+        "f1": 0.7985,
+        "support": 317
+      }
+    }
+  },
+  "ResNet50": {
+    "accuracy": 98.84,
+    "macro_f1": 0.9887,
+    "precision": 0.9823,
+    "recall": 0.9956,
+    "per_class": {
+      "Healthy": {
+        "precision": 0.9482,
+        "recall": 1.0,
+        "f1": 0.9734,
+        "support": 659
+      },
+      "Leaf Disease": {
+        "precision": 1.0,
+        "recall": 0.981,
+        "f1": 0.9904,
+        "support": 2476
+      },
+      "Drought Stress": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 313
+      },
+      "Nutrient Deficiency": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 357
+      },
+      "Pest Damage": {
+        "precision": 0.9634,
+        "recall": 0.9968,
+        "f1": 0.9798,
+        "support": 317
+      }
+    }
+  },
+  "EfficientNet": {
+    "accuracy": 99.39,
+    "macro_f1": 0.9928,
+    "precision": 0.9935,
+    "recall": 0.9921,
+    "per_class": {
+      "Healthy": {
+        "precision": 0.985,
+        "recall": 0.9939,
+        "f1": 0.9894,
+        "support": 659
+      },
+      "Leaf Disease": {
+        "precision": 0.9956,
+        "recall": 0.9952,
+        "f1": 0.9954,
+        "support": 2476
+      },
+      "Drought Stress": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 313
+      },
+      "Nutrient Deficiency": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 357
+      },
+      "Pest Damage": {
+        "precision": 0.9872,
+        "recall": 0.9716,
+        "f1": 0.9793,
+        "support": 317
+      }
+    }
+  },
+  "Ensemble": {
+    "accuracy": 99.73,
+    "macro_f1": 0.9972,
+    "precision": 0.9972,
+    "recall": 0.9972,
+    "per_class": {
+      "Healthy": {
+        "precision": 0.991,
+        "recall": 0.9985,
+        "f1": 0.9947,
+        "support": 659
+      },
+      "Leaf Disease": {
+        "precision": 0.9984,
+        "recall": 0.9972,
+        "f1": 0.9978,
+        "support": 2476
+      },
+      "Drought Stress": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 313
+      },
+      "Nutrient Deficiency": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 357
+      },
+      "Pest Damage": {
+        "precision": 0.9968,
+        "recall": 0.9905,
+        "f1": 0.9937,
+        "support": 317
+      }
+    }
+  }
+}
