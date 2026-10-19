@@ -30,3 +30,27 @@ def init_db():
             scan_date   TEXT NOT NULL,
             stress_type TEXT NOT NULL,
             severity    TEXT NOT NULL,
+            confidence  REAL NOT NULL,
+            affected_pct REAL NOT NULL,
+            treatments  TEXT NOT NULL,
+            image_b64   TEXT,
+            gradcam_b64 TEXT,
+            notes       TEXT,
+            created_at  TEXT DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS plants (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            plant_id    TEXT UNIQUE NOT NULL,
+            plant_name  TEXT NOT NULL,
+            species     TEXT,
+            location    TEXT,
+            created_at  TEXT DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS chat_history (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id  TEXT NOT NULL,
+            role        TEXT NOT NULL,
+            message     TEXT NOT NULL,
+            created_at  TEXT DEFAULT (datetime('now'))
