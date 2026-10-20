@@ -78,3 +78,27 @@ def save_scan(plant_id, plant_name, result, image_b64=None, gradcam_b64=None, no
              confidence, affected_pct, treatments, image_b64, gradcam_b64, notes)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
+        plant_id,
+        plant_name,
+        datetime.now().strftime("%Y-%m-%d %H:%M"),
+        result["stress_type"],
+        result["severity"],
+        result["confidence"],
+        result["affected_percentage"],
+        json.dumps(result.get("treatments", [])),
+        image_b64,
+        gradcam_b64,
+        notes
+    ))
+    conn.commit()
+    conn.close()
+
+
+def get_plant_timeline(plant_id):
+    """Get full scan history for a plant — sorted oldest to newest."""
+    conn = get_connection()
+    rows = conn.execute("""
+        SELECT id, scan_date, stress_type, severity, confidence,
+               affected_pct, treatments, gradcam_b64, notes
+        FROM scans
+        WHERE plant_id = ?
