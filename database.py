@@ -54,3 +54,27 @@ def init_db():
             role        TEXT NOT NULL,
             message     TEXT NOT NULL,
             created_at  TEXT DEFAULT (datetime('now'))
+        );
+    """)
+    conn.commit()
+    conn.close()
+    print("[DB] Database initialised at", DB_PATH)
+
+
+def save_scan(plant_id, plant_name, result, image_b64=None, gradcam_b64=None, notes=""):
+    """Save a scan result to the database."""
+    conn = get_connection()
+
+    # Ensure plant exists
+    conn.execute("""
+        INSERT OR IGNORE INTO plants (plant_id, plant_name)
+        VALUES (?, ?)
+    """, (plant_id, plant_name))
+
+    # Save scan
+    conn.execute("""
+        INSERT INTO scans
+            (plant_id, plant_name, scan_date, stress_type, severity,
+             confidence, affected_pct, treatments, image_b64, gradcam_b64, notes)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (
