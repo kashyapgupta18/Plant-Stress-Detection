@@ -102,3 +102,24 @@ def get_plant_timeline(plant_id):
                affected_pct, treatments, gradcam_b64, notes
         FROM scans
         WHERE plant_id = ?
+        ORDER BY created_at ASC
+    """, (plant_id,)).fetchall()
+    conn.close()
+
+    timeline = []
+    for r in rows:
+        timeline.append({
+            "id":           r["id"],
+            "scan_date":    r["scan_date"],
+            "stress_type":  r["stress_type"],
+            "severity":     r["severity"],
+            "confidence":   r["confidence"],
+            "affected_pct": r["affected_pct"],
+            "treatments":   json.loads(r["treatments"]),
+            "gradcam_b64":  r["gradcam_b64"],
+            "notes":        r["notes"],
+        })
+    return timeline
+
+
+def get_all_plants():
