@@ -123,3 +123,22 @@ def get_plant_timeline(plant_id):
 
 
 def get_all_plants():
+    """Get list of all tracked plants."""
+    conn = get_connection()
+    rows = conn.execute("""
+        SELECT p.plant_id, p.plant_name, p.species, p.location,
+               COUNT(s.id) as scan_count,
+               MAX(s.scan_date) as last_scan,
+               s.stress_type as last_stress,
+               s.severity as last_severity
+        FROM plants p
+        LEFT JOIN scans s ON p.plant_id = s.plant_id
+        GROUP BY p.plant_id
+        ORDER BY last_scan DESC
+    """).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def save_chat_message(session_id, role, message):
+    conn = get_connection()
