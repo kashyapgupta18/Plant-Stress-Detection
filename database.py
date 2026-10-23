@@ -142,3 +142,20 @@ def get_all_plants():
 
 def save_chat_message(session_id, role, message):
     conn = get_connection()
+    conn.execute(
+        "INSERT INTO chat_history (session_id, role, message) VALUES (?,?,?)",
+        (session_id, role, message)
+    )
+    conn.commit()
+    conn.close()
+
+
+def get_chat_history(session_id, limit=20):
+    conn = get_connection()
+    rows = conn.execute("""
+        SELECT role, message FROM chat_history
+        WHERE session_id = ?
+        ORDER BY created_at DESC LIMIT ?
+    """, (session_id, limit)).fetchall()
+    conn.close()
+    return [{"role": r["role"], "message": r["message"]} for r in reversed(rows)]
