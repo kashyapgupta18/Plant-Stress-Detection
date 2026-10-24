@@ -1,3 +1,6 @@
 # PhytoSense Architecture
 
-Detailed breakdown of deep learning pipelines, models, and explainability modules.
+## Database Schema
+- scans table
+- plants table
+- chat_messages table
