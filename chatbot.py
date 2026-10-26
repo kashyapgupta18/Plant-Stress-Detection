@@ -73,3 +73,41 @@ PLANT_KNOWLEDGE = {
             "Lack of natural predators in monoculture",
         ],
         "prevention": [
+            "Introduce beneficial insects — ladybirds, lacewings",
+            "Use yellow sticky traps to monitor pest populations",
+            "Interplant with pest-repelling plants (basil, marigold)",
+            "Apply neem oil spray weekly as a deterrent",
+            "Avoid over-fertilising with nitrogen (attracts pests)",
+        ],
+        "spread": "Pests spread rapidly — flying insects can infest an entire field within days. Early detection and isolation is critical.",
+        "recovery_time": "Pest damage stops spreading within 24-48 hours of treatment. Leaf damage may remain visible for weeks but new growth will be healthy.",
+    },
+    "Healthy": {
+        "maintenance": [
+            "Continue current watering schedule",
+            "Apply balanced fertiliser monthly during growing season",
+            "Monitor weekly for early signs of stress",
+            "Keep soil pH between 6.0-7.0",
+            "Ensure good air circulation around plants",
+        ],
+        "tips": "Your plant looks healthy! Regular monitoring is key. Even healthy plants should be inspected weekly, especially after rain or extreme temperatures.",
+    }
+}
+
+# ── Chatbot Response Engine ───────────────────────────────────────────────────
+
+def get_chatbot_response(user_message: str, diagnosis: dict = None) -> str:
+    """
+    Generate a contextual response based on the user's question
+    and the current plant diagnosis.
+    """
+    msg = user_message.lower().strip()
+    stress = diagnosis.get("stress_type", "Healthy") if diagnosis else None
+    severity = diagnosis.get("severity", "None") if diagnosis else None
+    confidence = diagnosis.get("confidence", 0) if diagnosis else None
+    knowledge = PLANT_KNOWLEDGE.get(stress, {})
+
+    # ── Intent detection ──────────────────────────────────────────────
+    # Greetings
+    if any(w in msg for w in ["hello", "hi", "hey", "namaste", "vanakkam"]):
+        if diagnosis:
