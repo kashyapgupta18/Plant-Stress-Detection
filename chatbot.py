@@ -111,3 +111,41 @@ def get_chatbot_response(user_message: str, diagnosis: dict = None) -> str:
     # Greetings
     if any(w in msg for w in ["hello", "hi", "hey", "namaste", "vanakkam"]):
         if diagnosis:
+            return (f"Hello! 👋 I'm your PhytoSense Plant Doctor. I can see your plant has been "
+                    f"diagnosed with **{stress}** ({severity} severity). "
+                    f"How can I help you today? You can ask me about causes, treatment, prevention, "
+                    f"or how long recovery will take.")
+        return ("Hello! 👋 I'm PhytoSense Plant Doctor. Upload a leaf image first and I'll diagnose "
+                "your plant, then you can ask me anything about it!")
+
+    # What is this / diagnosis questions
+    if any(w in msg for w in ["what is", "what does", "explain", "tell me about", "what kind"]):
+        if not diagnosis:
+            return "Please upload a leaf image first so I can diagnose your plant! 🍃"
+        if stress == "Healthy":
+            return f"Great news! Your plant is **Healthy** with {confidence}% confidence. No stress detected. {knowledge.get('tips', '')}"
+        return (f"Your plant has **{stress}** with **{severity}** severity and {confidence}% confidence.\n\n"
+                f"This means the AI detected clear visual signs of {stress.lower()} on the leaf. "
+                f"The Grad-CAM heatmap on your screen shows exactly which areas are affected.\n\n"
+                f"The {severity.lower()} severity means {'immediate action is required' if severity == 'Severe' else 'you should treat this soon' if severity == 'Moderate' else 'early treatment will prevent worsening'}.")
+
+    # Cause questions
+    if any(w in msg for w in ["cause", "why", "reason", "how did", "what caused"]):
+        if not stress or stress == "Healthy":
+            return "Your plant is healthy, so no stress causes to report! Keep up the good care. 🌱"
+        causes = knowledge.get("causes", [])
+        response = f"**Common causes of {stress}:**\n\n"
+        for i, c in enumerate(causes, 1):
+            response += f"{i}. {c}\n"
+        response += f"\nGiven your plant's condition ({severity} severity), the most likely cause is {causes[0].lower()} — but a physical inspection would confirm this."
+        return response
+
+    # Treatment / cure questions
+    if any(w in msg for w in ["treat", "cure", "fix", "help", "medicine", "what should i do", "how to fix", "solution"]):
+        if not diagnosis:
+            return "Please upload a leaf image first! 🍃"
+        if stress == "Healthy":
+            return "Your plant is healthy — no treatment needed! Just maintain your current care routine. 🌿"
+        treatments = diagnosis.get("treatments", TREATMENT_DB.get(stress, []))
+        response = f"**Treatment plan for {stress} ({severity} severity):**\n\n"
+        for t in treatments:
