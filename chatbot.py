@@ -149,3 +149,34 @@ def get_chatbot_response(user_message: str, diagnosis: dict = None) -> str:
         treatments = diagnosis.get("treatments", TREATMENT_DB.get(stress, []))
         response = f"**Treatment plan for {stress} ({severity} severity):**\n\n"
         for t in treatments:
+            if isinstance(t, dict):
+                urgency = t.get("urgency", "Medium")
+                response += f"🔴 **[{urgency}]** {t['title']}\n{t['description']}\n\n"
+            else:
+                response += f"• {t[0]}: {t[1]}\n"
+        return response
+
+    # Prevention questions
+    if any(w in msg for w in ["prevent", "avoid", "stop", "future", "again", "recur"]):
+        if not stress or stress == "Healthy":
+            tips = knowledge.get("maintenance", [])
+            response = "**Maintenance tips to keep your plant healthy:**\n\n"
+            for t in tips:
+                response += f"✅ {t}\n"
+            return response
+        prevention = knowledge.get("prevention", [])
+        response = f"**How to prevent {stress} in future:**\n\n"
+        for p in prevention:
+            response += f"✅ {p}\n"
+        return response
+
+    # Spread questions
+    if any(w in msg for w in ["spread", "contagious", "infect", "other plant", "neighbor"]):
+        if not stress or stress == "Healthy":
+            return "Your plant is healthy — no risk of spreading anything! 🌿"
+        spread_info = knowledge.get("spread", "")
+        return f"**Will it spread?**\n\n{spread_info}\n\n**Tip:** {'Isolate infected plants immediately to protect others!' if 'spread' in spread_info.lower() else 'You can keep plants together safely.'}"
+
+    # Recovery time
+    if any(w in msg for w in ["how long", "recover", "time", "days", "weeks", "when"]):
+        if not stress or stress == "Healthy":
