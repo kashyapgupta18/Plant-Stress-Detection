@@ -205,3 +205,23 @@ def get_chatbot_response(user_message: str, diagnosis: dict = None) -> str:
             "Pest Damage": "Normal watering is fine. Slightly water-stressed plants attract more pests, so maintain consistent moisture.",
             "Healthy": "Continue your current watering schedule. A general rule: water when the top 2-3cm of soil feels dry.",
         }
+        return f"**Watering advice for your plant:**\n\n{general.get(stress, 'Maintain consistent soil moisture. Water when the top 2cm of soil feels dry.')}"
+
+    # Fertiliser questions
+    if any(w in msg for w in ["fertiliz", "fertilis", "npk", "compost", "feed", "nutrient"]):
+        general = {
+            "Leaf Disease": "Avoid heavy nitrogen fertilisation — it promotes lush growth that diseases love. Use balanced NPK (equal parts) or potassium-heavy mix to boost immunity.",
+            "Drought Stress": "Hold off on fertilising until the plant recovers from drought. Then apply a balanced fertiliser with added potassium for stress resistance.",
+            "Nutrient Deficiency": "Start with a complete soil test first. Apply a balanced NPK foliar spray (20-20-20) weekly while results are pending. Adjust based on test results.",
+            "Pest Damage": "Reduce nitrogen fertiliser — high nitrogen attracts aphids and other pests. Use balanced fertiliser with added silica to strengthen cell walls.",
+            "Healthy": "Apply balanced NPK fertiliser monthly during growing season. Supplement with compost for micronutrients.",
+        }
+        return f"**Fertilisation advice:**\n\n{general.get(stress, 'Use a balanced NPK fertiliser and maintain soil health with regular compost additions.')}"
+
+    # General farming tips
+    if any(w in msg for w in ["tip", "advice", "suggest", "recommend", "best practice"]):
+        return ("**PhytoSense Top Farming Tips:**\n\n"
+                "1. 📸 Scan your plants weekly — catch stress early\n"
+                "2. 🌡️ Monitor temperature and humidity daily\n"
+                "3. 🪱 Healthy soil = healthy plants — add compost monthly\n"
+                "4. 💧 Drip irrigation saves 30-50% water vs overhead\n"
