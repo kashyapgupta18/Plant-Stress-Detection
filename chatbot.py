@@ -180,3 +180,28 @@ def get_chatbot_response(user_message: str, diagnosis: dict = None) -> str:
     # Recovery time
     if any(w in msg for w in ["how long", "recover", "time", "days", "weeks", "when"]):
         if not stress or stress == "Healthy":
+            return "Your plant is already healthy — no recovery needed! 🌱"
+        recovery = knowledge.get("recovery_time", "Recovery time depends on severity and treatment consistency.")
+        return f"**Expected recovery time:**\n\n{recovery}\n\n⚠️ Note: Recovery depends on how quickly and consistently you apply treatment. {severity} severity cases may take longer."
+
+    # Severity questions
+    if any(w in msg for w in ["severe", "serious", "bad", "dangerous", "critical", "how bad"]):
+        if not diagnosis:
+            return "Please upload a leaf image first! 🍃"
+        severity_advice = {
+            "None": "Your plant is completely healthy! 🌿 No action needed.",
+            "Mild": f"**Mild {stress}** — Early stage. Act now to prevent worsening. Simple home remedies may be sufficient.",
+            "Moderate": f"**Moderate {stress}** — Significant infection present. Start treatment immediately. Commercial fungicide/pesticide recommended.",
+            "Severe": f"**Severe {stress}** — ⚠️ Critical condition! Immediate professional-grade treatment required. Isolate the plant to prevent spread.",
+        }
+        return severity_advice.get(severity, "Unable to assess severity.")
+
+    # Water / irrigation questions
+    if any(w in msg for w in ["water", "irrigat", "how much", "when to water"]):
+        general = {
+            "Leaf Disease": "Reduce watering frequency. Water at soil level only — never on leaves. Morning watering is best so leaves dry during the day.",
+            "Drought Stress": "Water deeply and immediately! Aim for 2-3cm soil moisture depth. Water every 2-3 days until recovered, then maintain regular schedule.",
+            "Nutrient Deficiency": "Maintain consistent watering — irregular watering affects nutrient uptake. Water when top 2cm of soil feels dry.",
+            "Pest Damage": "Normal watering is fine. Slightly water-stressed plants attract more pests, so maintain consistent moisture.",
+            "Healthy": "Continue your current watering schedule. A general rule: water when the top 2-3cm of soil feels dry.",
+        }
