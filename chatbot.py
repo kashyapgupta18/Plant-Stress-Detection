@@ -225,3 +225,18 @@ def get_chatbot_response(user_message: str, diagnosis: dict = None) -> str:
                 "2. 🌡️ Monitor temperature and humidity daily\n"
                 "3. 🪱 Healthy soil = healthy plants — add compost monthly\n"
                 "4. 💧 Drip irrigation saves 30-50% water vs overhead\n"
+                "5. 🐞 Introduce beneficial insects for natural pest control\n"
+                "6. 📊 Use the progression timeline to track recovery\n"
+                "7. 🌿 Rotate crops each season to break disease cycles\n\n"
+                "Upload a leaf photo anytime for instant AI diagnosis!")
+
+    # Thank you
+    if any(w in msg for w in ["thank", "thanks", "great", "good", "helpful", "nice"]):
+        return "You're welcome! 🌿 Remember to scan your plant again in a few days to track recovery. I'm always here if you have more questions!"
+
+    # Default fallback
+    if diagnosis and stress != "Healthy":
+        return (f"I can help you with your **{stress}** ({severity} severity). Try asking me:\n\n"
+                f"• 'What caused this?'\n"
+                f"• 'How do I treat it?'\n"
+                f"• 'How long to recover?'\n"
