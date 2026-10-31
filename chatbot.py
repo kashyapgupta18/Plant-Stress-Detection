@@ -240,3 +240,14 @@ def get_chatbot_response(user_message: str, diagnosis: dict = None) -> str:
                 f"• 'What caused this?'\n"
                 f"• 'How do I treat it?'\n"
                 f"• 'How long to recover?'\n"
+                f"• 'Will it spread to other plants?'\n"
+                f"• 'How do I prevent this in future?'\n"
+                f"• 'How should I water my plant?'")
+
+    return ("I'm your PhytoSense Plant Doctor! 🌿 I can help with:\n\n"
+            "• Diagnosing plant stress (upload a photo!)\n"
+            "• Treatment and cure advice\n"
+            "• Prevention tips\n"
+            "• Watering and fertilising guidance\n"
+            "• Recovery time estimates\n\n"
+            "Upload a leaf image first, then ask me anything!")
