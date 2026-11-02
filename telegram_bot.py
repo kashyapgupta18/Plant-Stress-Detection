@@ -44,3 +44,47 @@ except ImportError:
     print("[TelegramBot] python-telegram-bot not installed.")
     print("  Run: pip install python-telegram-bot")
 
+TOKEN      = os.getenv("TELEGRAM_BOT_TOKEN", "YOUR_BOT_TOKEN_HERE")
+DEVICE     = torch.device("cpu")
+CHECKPOINT = Path(__file__).parent / "checkpoints"
+IMG_SIZE   = 224
+
+TRANSFORM = A.Compose([
+    A.Resize(height=IMG_SIZE, width=IMG_SIZE),
+    A.Normalize(mean=(0.485, 0.456, 0.406), std=(0.229, 0.224, 0.225)),
+    ToTensorV2(),
+])
+
+SEV_EMOJI = {"None":"🟢", "Mild":"🟡", "Moderate":"🟠", "Severe":"🔴"}
+URG_EMOJI = {"High":"🔴", "Medium":"🟡", "Low":"🟢"}
+
+# Store per-user last diagnosis for chatbot context
+user_context = {}
+
+
+def load_models():
+    models = {}
+    for name, cls in [("CNN", PlantStressCNN), ("ResNet50", ResNet50Stress), ("EfficientNet", EfficientNetB3Stress)]:
+        m = cls().to(DEVICE).eval()
+        ckpt = CHECKPOINT / f"{name}_best.pt"
+        if ckpt.exists():
+            m.load_state_dict(torch.load(ckpt, map_location=DEVICE))
+        models[name] = m
+    print("[TelegramBot] Models loaded!")
+    return models
+
+
+@torch.no_grad()
+def run_inference(image_bytes, models_dict):
+    img_pil = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+    img_np  = np.array(img_pil)
+    tensor  = TRANSFORM(image=img_np)["image"].unsqueeze(0).to(DEVICE)
+
+    weights   = [0.25, 0.35, 0.40]
+    all_probs = []
+    individual = {}
+
+    for (name, model), w in zip(models_dict.items(), weights):
+        output = model(tensor)
+        if isinstance(output, tuple): output = output[0]
+        probs = torch.softmax(output, dim=-1) if output.min() < 0 else output
