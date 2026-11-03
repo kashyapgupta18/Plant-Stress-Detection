@@ -88,3 +88,42 @@ def run_inference(image_bytes, models_dict):
         output = model(tensor)
         if isinstance(output, tuple): output = output[0]
         probs = torch.softmax(output, dim=-1) if output.min() < 0 else output
+        conf, idx = probs.max(dim=-1)
+        individual[name] = {"prediction": STRESS_CLASSES[idx.item()], "confidence": round(conf.item()*100,1)}
+        all_probs.append(probs[0] * w)
+
+    ens = torch.stack(all_probs).sum(dim=0)
+    conf, idx   = ens.max(dim=-1)
+    stress      = STRESS_CLASSES[idx.item()]
+    confidence  = round(conf.item() * 100, 1)
+    severity    = SeverityEstimator.estimate(stress, conf.item())
+    affected    = SeverityEstimator.get_affected_percentage(conf.item(), stress)
+    treatments  = TREATMENT_DB.get(stress, [])
+
+    return {
+        "stress_type": stress,
+        "confidence": confidence,
+        "severity": severity,
+        "affected_percentage": affected,
+        "individual_models": individual,
+        "treatments": [{"title":t[0],"description":t[1],"urgency":t[2]} for t in treatments],
+    }
+
+
+def format_diagnosis_message(result):
+    sev_emoji = SEV_EMOJI.get(result["severity"], "⚪")
+    lines = [
+        "🌿 *PhytoSense AI — Plant Diagnosis*",
+        "━━━━━━━━━━━━━━━━━━━━",
+        f"🔬 *Stress Type:* {result['stress_type']}",
+        f"{sev_emoji} *Severity:* {result['severity']}",
+        f"📊 *Confidence:* {result['confidence']}%",
+        f"🍃 *Area Affected:* {result['affected_percentage']}%",
+        "",
+        "🤖 *Model Votes:*",
+    ]
+    for name, v in result["individual_models"].items():
+        lines.append(f"  • {name}: {v['prediction']} ({v['confidence']}%)")
+
+    lines += ["", "💊 *Treatments:*"]
+    for t in result["treatments"][:3]:
