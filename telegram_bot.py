@@ -127,3 +127,41 @@ def format_diagnosis_message(result):
 
     lines += ["", "💊 *Treatments:*"]
     for t in result["treatments"][:3]:
+        lines.append(f"{URG_EMOJI.get(t['urgency'],'⚪')} *{t['title']}*")
+        lines.append(f"  _{t['description'][:80]}..._")
+
+    lines += ["", "━━━━━━━━━━━━━━━━━━━━",
+              "💬 Ask me anything about your plant!",
+              "_Type a question below ↓_"]
+    return "\n".join(lines)
+
+
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text(
+        "🌿 *Welcome to PhytoSense AI!*\n\n"
+        "I can diagnose plant stress from leaf photos.\n\n"
+        "📸 *Just send me a photo of a leaf* and I'll tell you:\n"
+        "• Type of stress (Disease/Drought/Nutrient/Pest)\n"
+        "• Severity level (None/Mild/Moderate/Severe)\n"
+        "• Treatment recommendations\n\n"
+        "I'm powered by 3 AI models with 99.5% accuracy! 🧠",
+        parse_mode="Markdown"
+    )
+
+
+async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text("🔍 Analysing your leaf... Please wait (10-30 seconds on CPU)")
+
+    photo = await update.message.photo[-1].get_file()
+    image_bytes = await photo.download_as_bytearray()
+
+    try:
+        models_dict = context.bot_data.get("models")
+        if not models_dict:
+            await update.message.reply_text("⚠️ Models not loaded yet. Please try again in a moment.")
+            return
+
+        result = run_inference(bytes(image_bytes), models_dict)
+        user_context[update.effective_user.id] = result
+
+        msg = format_diagnosis_message(result)
