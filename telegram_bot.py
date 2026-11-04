@@ -165,3 +165,37 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         user_context[update.effective_user.id] = result
 
         msg = format_diagnosis_message(result)
+        keyboard = [
+            [InlineKeyboardButton("💊 Full Treatment Plan", callback_data="treatment"),
+             InlineKeyboardButton("🔍 Causes", callback_data="causes")],
+            [InlineKeyboardButton("🛡️ Prevention", callback_data="prevention"),
+             InlineKeyboardButton("⏱️ Recovery Time", callback_data="recovery")],
+        ]
+        await update.message.reply_text(
+            msg,
+            parse_mode="Markdown",
+            reply_markup=InlineKeyboardMarkup(keyboard)
+        )
+    except Exception as e:
+        await update.message.reply_text(f"⚠️ Error analysing image: {str(e)}\nPlease try a clearer leaf photo.")
+
+
+async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    user_id = query.from_user.id
+    diagnosis = user_context.get(user_id)
+
+    question_map = {
+        "treatment": "How do I treat this?",
+        "causes": "What caused this?",
+        "prevention": "How do I prevent this in future?",
+        "recovery": "How long to recover?",
+    }
+    question = question_map.get(query.data, "Tell me more")
+    response = get_chatbot_response(question, diagnosis)
+    response_md = response.replace("**", "*").replace("✅", "✅")
+    await query.message.reply_text(response_md, parse_mode="Markdown")
+
+
+async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
