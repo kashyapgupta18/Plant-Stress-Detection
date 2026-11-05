@@ -199,3 +199,29 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id   = update.effective_user.id
+    diagnosis = user_context.get(user_id)
+    response  = get_chatbot_response(update.message.text, diagnosis)
+    response_md = response.replace("**", "*")
+    await update.message.reply_text(response_md, parse_mode="Markdown")
+
+
+async def help_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text(
+        "🌿 *PhytoSense Help*\n\n"
+        "📸 Send a leaf photo → get instant diagnosis\n"
+        "💬 Ask any question after diagnosis\n\n"
+        "*Example questions:*\n"
+        "• 'What caused this?'\n"
+        "• 'How do I treat it?'\n"
+        "• 'Will it spread to other plants?'\n"
+        "• 'How long to recover?'\n"
+        "• 'How should I water my plant?'\n\n"
+        "/start — Welcome message\n"
+        "/help — This message",
+        parse_mode="Markdown"
+    )
+
+
+def main():
+    if not TELEGRAM_AVAILABLE:
