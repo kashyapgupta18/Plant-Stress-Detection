@@ -225,3 +225,21 @@ async def help_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 def main():
     if not TELEGRAM_AVAILABLE:
+        print("Install: pip install python-telegram-bot")
+        return
+
+    if TOKEN == "YOUR_BOT_TOKEN_HERE":
+        print("\n[TelegramBot] ⚠️  Set your bot token!")
+        print("  1. Message @BotFather on Telegram")
+        print("  2. Send /newbot → follow instructions")
+        print("  3. Copy the token and set:")
+        print("     TOKEN = 'your_token_here'  in this file")
+        print("  OR set environment variable:")
+        print("     set TELEGRAM_BOT_TOKEN=your_token_here")
+        return
+
+    print("[TelegramBot] Loading models...")
+    models = load_models()
+
+    app = Application.builder().token(TOKEN).build()
+    app.bot_data["models"] = models
