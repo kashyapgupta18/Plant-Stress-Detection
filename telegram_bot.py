@@ -243,3 +243,16 @@ def main():
 
     app = Application.builder().token(TOKEN).build()
     app.bot_data["models"] = models
+
+    app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("help", help_cmd))
+    app.add_handler(MessageHandler(filters.PHOTO, handle_photo))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text))
+    app.add_handler(CallbackQueryHandler(handle_callback))
+
+    print("[TelegramBot] ✅ Bot is running! Open Telegram and send a leaf photo.")
+    app.run_polling(drop_pending_updates=True)
+
+
+if __name__ == "__main__":
+    main()
