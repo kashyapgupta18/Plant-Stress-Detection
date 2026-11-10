@@ -78,3 +78,73 @@ def is_leaf_image(img_np):
 
     # Mostly blue (sky, water, blue objects)
     if mean_b > mean_g * 1.25 and mean_b > mean_r * 1.1:
+        return False, 0.0
+
+    # Mostly red (faces, red objects)
+    if mean_r > mean_g * 1.6 and mean_r > mean_b * 1.6:
+        return False, 0.0
+
+    # Mostly grey (concrete, roads, metal)
+    # Calculate diffs for later use
+    r_g_diff = abs(mean_r - mean_g)
+    g_b_diff = abs(mean_g - mean_b)
+    r_b_diff = abs(mean_r - mean_b)
+
+    # Mostly grey only if VERY uniform AND very bright (walls/concrete)
+    if r_g_diff < 8 and g_b_diff < 8 and r_b_diff < 8 and img_float.mean() > 160:
+        return False, 0.0
+
+    # ── CHECK 2: Plant pixel analysis ─────────────────────────
+    # Pure green leaves
+    green_pixels = (
+        (g > r * 1.08) &
+        (g > b * 1.08) &
+        (g > 40)
+    )
+
+    # Yellowish-green (stressed/drought leaves)
+    yellow_green = (
+        (g > b * 1.15) &
+        (r > b * 0.9) &
+        (g > 50) &
+        (r < 220)
+    )
+
+    # Brown/dark (diseased/dry leaves)
+    brown_pixels = (
+        (r > 60) & (r < 200) &
+        (g > 40) & (g < 160) &
+        (b < 100) &
+        (r > g) & (g > b * 1.1)
+    )
+
+    # Yellow (nutrient deficiency)
+    yellow_pixels = (
+        (r > 150) & (g > 140) &
+        (b < 100) &
+        (r > b * 1.8) & (g > b * 1.6)
+    )
+
+    h, w = img_np.shape[:2]
+    total_pixels = h * w
+
+    green_ratio  = green_pixels.sum()  / total_pixels
+    yellow_g_ratio = yellow_green.sum() / total_pixels
+    brown_ratio  = brown_pixels.sum()  / total_pixels
+    yellow_ratio = yellow_pixels.sum() / total_pixels
+
+    plant_ratio = green_ratio + yellow_g_ratio * 0.8 + brown_ratio * 0.6 + yellow_ratio * 0.7
+
+    # ── CHECK 3: Texture check (leaves aren't smooth) ──────────
+    gray = cv2.cvtColor(img_np, cv2.COLOR_RGB2GRAY)
+    laplacian_var = cv2.Laplacian(gray, cv2.CV_64F).var()
+
+    # Too smooth = screen, paper, solid colored object
+    if laplacian_var < 80 and plant_ratio < 0.25:
+        return False, plant_ratio
+
+    # ── CHECK 4: Edge density (leaves have veins/edges) ────────
+    edges = cv2.Canny(gray, 30, 100)
+    edge_density = edges.sum() / (255 * total_pixels)
+
+# ── FINAL DECISION ──────────────────────────────────────────
