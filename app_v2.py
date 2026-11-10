@@ -148,3 +148,79 @@ def is_leaf_image(img_np):
     edge_density = edges.sum() / (255 * total_pixels)
 
 # ── FINAL DECISION ──────────────────────────────────────────
+    # If green ratio is strong enough alone → definitely leaf
+    if green_ratio > 0.20:
+        return True, plant_ratio
+
+    # If moderate plant ratio + some texture → likely leaf
+    if plant_ratio > 0.18 and laplacian_var > 80:
+        return True, plant_ratio
+
+    # Borderline — any plant pixels + edges
+    if plant_ratio > 0.12 and edge_density > 0.015 and laplacian_var > 60:
+        return True, plant_ratio
+
+    # Last chance — if image has decent texture and some plant color
+    if plant_ratio > 0.10 and laplacian_var > 200:
+        return True, plant_ratio
+
+    return False, plant_ratio
+
+# ── Helpers ───────────────────────────────────────────────────────────────────
+def preprocess(image_bytes):
+    img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+    np_img = np.array(img)
+    tensor = TRANSFORM(image=np_img)["image"].unsqueeze(0).to(DEVICE)
+    return tensor, np_img
+
+@torch.no_grad()
+def run_ensemble(tensor):
+    weights, all_probs, individual = [0.25,0.35,0.40], [], {}
+    for (name, model), w in zip(MODELS.items(), weights):
+        out = model(tensor)
+        if isinstance(out, tuple): out = out[0]
+        probs = torch.softmax(out, dim=-1) if out.min()<0 else out
+        conf, idx = probs.max(dim=-1)
+        individual[name] = {"prediction":STRESS_CLASSES[idx.item()],"confidence": round(conf.item()*100, 1),
+                            "probabilities":{c:round(p*100,2) for c,p in zip(STRESS_CLASSES,probs[0].tolist())}}
+        all_probs.append(probs[0] * w)
+    ep = torch.stack(all_probs).sum(0)
+    conf, idx = ep.max(0)
+    sc = STRESS_CLASSES[idx.item()]
+    return {
+        "stress_type": sc,
+        "confidence": round(conf.item()*100,1),
+        "severity": SeverityEstimator.estimate(sc, conf.item()),
+        "affected_percentage": SeverityEstimator.get_affected_percentage(conf.item(), sc),
+        "low_confidence": conf.item() * 100 < 60,
+        "confidence_warning": "Low confidence — this crop type may not be in our training data (Tomato, Pepper, Potato supported). Results may be inaccurate." if conf.item() * 100 < 60 else None,
+        "individual_models": individual,
+        "ensemble_probabilities": {c:round(p.item()*100,2) for c,p in zip(STRESS_CLASSES,ep)},
+        "treatments": [{"title":t[0],"description":t[1],"urgency":t[2]} for t in TREATMENT_DB.get(sc,[])],
+    }
+
+def generate_gradcam(model_name, tensor, img_np, class_idx=None):
+    if model_name not in MODELS:
+        return None
+    model = MODELS[model_name]
+    act, grad = {}, {}
+    if model_name == "CNN":       target = model.stage4[0].pw
+    elif model_name == "ResNet50": target = model.model.layer4[-1].conv3
+    else:                          target = model.model.features[-1][0]
+    h1 = target.register_forward_hook(lambda m,i,o: act.update({'v':o.detach()}))
+    h2 = target.register_full_backward_hook(lambda m,gi,go: grad.update({'v':go[0].detach()}))
+    try:
+        out = model(tensor)
+        if isinstance(out, tuple): out = out[0]
+        if class_idx is None: class_idx = out.argmax(1).item()
+        model.zero_grad(); out[0, class_idx].backward(retain_graph=True)
+        w = grad['v'].mean(dim=(2,3), keepdim=True)
+        cam = torch.relu((w * act['v']).sum(1)).squeeze().cpu().numpy()
+        if cam.max() > cam.min(): cam = (cam - cam.min()) / (cam.max() - cam.min())
+        h, wi = img_np.shape[:2]
+        cam_r = cv2.resize(cam, (wi, h))
+        hm = cv2.applyColorMap(np.uint8(255*cam_r), cv2.COLORMAP_JET)
+        ov = cv2.addWeighted(cv2.cvtColor(img_np, cv2.COLOR_RGB2BGR), 0.55, hm, 0.45, 0)
+        ov_rgb = cv2.cvtColor(ov, cv2.COLOR_BGR2RGB)
+        buf = io.BytesIO(); Image.fromarray(ov_rgb).save(buf, format='PNG')
+        return base64.b64encode(buf.getvalue()).decode()
