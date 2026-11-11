@@ -224,3 +224,73 @@ def generate_gradcam(model_name, tensor, img_np, class_idx=None):
         ov_rgb = cv2.cvtColor(ov, cv2.COLOR_BGR2RGB)
         buf = io.BytesIO(); Image.fromarray(ov_rgb).save(buf, format='PNG')
         return base64.b64encode(buf.getvalue()).decode()
+    except: return None
+    finally: h1.remove(); h2.remove()
+
+def make_prob_chart(probs):
+    fig, ax = plt.subplots(figsize=(7,3.5))
+    fig.patch.set_facecolor('#0a1a0e'); ax.set_facecolor('#0d2010')
+    vals = list(probs.values()); mx = max(vals)
+    colors = ['#00e05a' if v==mx else '#1a5a30' for v in vals]
+    bars = ax.barh(list(probs.keys()), vals, color=colors, height=0.55, edgecolor='none')
+    ax.set_xlim(0,105); ax.set_xlabel('Confidence (%)', color='#4a8a5a', fontsize=9)
+    ax.tick_params(colors='#4a8a5a', labelsize=8)
+    for sp in ax.spines.values(): sp.set_color('#1a3a20')
+    ax.xaxis.grid(True, color='#1a3a20', linewidth=0.5); ax.set_axisbelow(True)
+    for bar, val in zip(bars, vals):
+        ax.text(val+1, bar.get_y()+bar.get_height()/2, f'{val:.1f}%', va='center', color='#00e05a', fontsize=8)
+    plt.tight_layout()
+    buf = io.BytesIO(); plt.savefig(buf, format='PNG', facecolor=fig.get_facecolor(), dpi=120); plt.close()
+    return base64.b64encode(buf.getvalue()).decode()
+
+def make_timeline_chart(timeline):
+    """Generate progression chart showing severity over time."""
+    if len(timeline) < 2: return None
+    dates = [t["scan_date"][:10] for t in timeline]
+    confs = [t["confidence"] for t in timeline]
+    sevmap = {"None":0,"Mild":1,"Moderate":2,"Severe":3}
+    sevs  = [sevmap.get(t["severity"],0) for t in timeline]
+    colors_map = {0:'#4caf50',1:'#ffe55c',2:'#ff9800',3:'#ff4444'}
+
+    fig, (ax1, ax2) = plt.subplots(2,1, figsize=(8,5), sharex=True)
+    fig.patch.set_facecolor('#0a1a0e')
+    for ax in [ax1,ax2]: ax.set_facecolor('#0d2010')
+
+    ax1.plot(dates, confs, 'o-', color='#00e05a', linewidth=2, markersize=7)
+    ax1.fill_between(range(len(dates)), confs, alpha=0.15, color='#00e05a')
+    ax1.set_ylabel('Confidence %', color='#4a8a5a', fontsize=9)
+    ax1.tick_params(colors='#4a8a5a', labelsize=7)
+    ax1.set_ylim(0,105); ax1.yaxis.grid(True, color='#1a3a20', linewidth=0.5)
+    for sp in ax1.spines.values(): sp.set_color('#1a3a20')
+    ax1.set_title('Disease Progression Timeline', color='#00e05a', fontsize=11, pad=8)
+
+    bar_colors = [colors_map[s] for s in sevs]
+    ax2.bar(range(len(dates)), [s+1 for s in sevs], color=bar_colors, edgecolor='none', width=0.6)
+    ax2.set_yticks([1,2,3,4]); ax2.set_yticklabels(['None','Mild','Moderate','Severe'], fontsize=7, color='#4a8a5a')
+    ax2.set_xticks(range(len(dates))); ax2.set_xticklabels(dates, rotation=30, ha='right', fontsize=7, color='#4a8a5a')
+    ax2.set_ylabel('Severity', color='#4a8a5a', fontsize=9)
+    ax2.yaxis.grid(True, color='#1a3a20', linewidth=0.5)
+    for sp in ax2.spines.values(): sp.set_color('#1a3a20')
+
+    plt.tight_layout(pad=1.5)
+    buf = io.BytesIO(); plt.savefig(buf, format='PNG', facecolor=fig.get_facecolor(), dpi=130); plt.close()
+    return base64.b64encode(buf.getvalue()).decode()
+
+def img_to_b64(np_img):
+    buf = io.BytesIO(); Image.fromarray(np_img).save(buf, format='JPEG', quality=82)
+    return base64.b64encode(buf.getvalue()).decode()
+
+# ── Routes ────────────────────────────────────────────────────────────────────
+@app.route('/')
+def index():
+    if 'session_id' not in session: session['session_id'] = str(uuid.uuid4())
+    return render_template('index_v2.html')
+
+@app.route('/analyse', methods=['POST'])
+def analyse():
+    if 'image' not in request.files: return jsonify({'error':'No image'}),400
+    f = request.files['image']
+    try:
+        img_bytes = f.read()
+        tensor, img_np = preprocess(img_bytes)
+
