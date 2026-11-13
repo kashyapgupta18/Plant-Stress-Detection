@@ -375,3 +375,67 @@ def timeline(plant_id):
 
 @app.route('/plants')
 def plants():
+    return jsonify({'plants': get_all_plants()})
+
+# ── FEATURE 4: Batch upload ───────────────────────────────────────────────────
+@app.route('/batch_analyse', methods=['POST'])
+def batch_analyse():
+    files = request.files.getlist('images')
+    if not files: return jsonify({'error':'No images'}),400
+    results = []
+    for f in files[:20]:  # limit to 20
+        try:
+            tensor, img_np = preprocess(f.read())
+            res = run_ensemble(tensor)
+            res['filename']       = f.filename
+            res['thumbnail']      = img_to_b64(img_np)
+            res['gradcam_image']  = generate_gradcam('EfficientNet', tensor, img_np,
+                                    STRESS_CLASSES.index(res['stress_type']))
+            results.append(res)
+        except Exception as e:
+            results.append({'filename': f.filename, 'error': str(e)})
+
+    # Summary stats
+    stress_counts = {}
+    for r in results:
+        if 'stress_type' in r:
+            s = r['stress_type']
+            stress_counts[s] = stress_counts.get(s, 0) + 1
+
+    return jsonify({'results': results, 'summary': stress_counts, 'total': len(results)})
+
+@app.route('/health')
+def health():
+    return jsonify({'status':'ok','models':list(MODELS.keys()),'version':'2.0'})
+
+@app.route('/evaluation')
+def evaluation():
+    import base64
+    charts = {}
+    eval_dir = Path(__file__).parent / "evaluation_results"
+    for chart in ["confusion_matrices","per_class_f1","model_comparison","training_history"]:
+        img_path = eval_dir / f"{chart}.png"
+        if img_path.exists():
+            with open(img_path, "rb") as f:
+                charts[chart] = base64.b64encode(f.read()).decode()
+    metrics_path = eval_dir / "metrics_report.json"
+    metrics = {}
+    if metrics_path.exists():
+        with open(metrics_path) as f:
+            metrics = json.load(f)
+    return jsonify({"charts": charts, "metrics": metrics})
+@app.route('/compare', methods=['POST'])
+def compare():
+    """
+    Novel: Run all 3 models individually on same image.
+    Returns per-model Grad-CAM, predictions, confidence, probabilities.
+    """
+    if 'image' not in request.files:
+        return jsonify({'error': 'No image'}), 400
+    f = request.files['image']
+    try:
+        img_bytes = f.read()
+        tensor, img_np = preprocess(img_bytes)
+
+        # Leaf validation
+        leaf_ok, plant_ratio = is_leaf_image(img_np)
