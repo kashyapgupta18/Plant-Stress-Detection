@@ -294,3 +294,84 @@ def analyse():
         img_bytes = f.read()
         tensor, img_np = preprocess(img_bytes)
 
+        # Leaf validation check
+        leaf_ok, plant_ratio = is_leaf_image(img_np)
+        if not leaf_ok:
+            return jsonify({
+                'error': 'not_a_leaf',
+                'message': f'No plant leaf detected in this image (plant pixel ratio: {plant_ratio:.1%}). Please upload a clear photo of a plant leaf.',
+                'plant_ratio': round(plant_ratio * 100, 1)
+            }), 422
+
+        result = run_ensemble(tensor)
+        result['original_image'] = img_to_b64(img_np)
+        result['gradcam_image']  = generate_gradcam('EfficientNet', tensor, img_np,
+                                   STRESS_CLASSES.index(result['stress_type']))
+        result['prob_chart']     = make_prob_chart(result['ensemble_probabilities'])
+
+        # Auto-generate plant_id from filename if not provided
+        plant_id   = request.form.get('plant_id', '').strip()
+        plant_name = request.form.get('plant_name', '').strip()
+        notes      = request.form.get('notes', '')
+
+        if not plant_id:
+            # Generate from filename + timestamp
+            import time
+            base = Path(f.filename).stem[:8] if f.filename else 'plant'
+            plant_id = f"{base}-{int(time.time())%10000}"
+
+        if not plant_name:
+            plant_name = result['stress_type'] + ' Plant'
+
+        # Always save to DB
+        save_scan(plant_id, plant_name, result,
+                  result['original_image'], result['gradcam_image'], notes)
+
+        result['plant_id'] = plant_id
+        result['plant_name'] = plant_name
+
+        session['last_diagnosis'] = {k:v for k,v in result.items()
+                                     if k not in ['original_image','gradcam_image','prob_chart']}
+        return jsonify(result)
+    except Exception as e:
+        traceback.print_exc(); return jsonify({'error':str(e)}),500
+
+# ── FEATURE 1: Webcam ─────────────────────────────────────────────────────────
+@app.route('/webcam_analyse', methods=['POST'])
+def webcam_analyse():
+    """Analyse a base64 frame from webcam."""
+    data = request.get_json()
+    if not data or 'frame' not in data: return jsonify({'error':'No frame'}),400
+    try:
+        img_data = base64.b64decode(data['frame'].split(',')[1] if ',' in data['frame'] else data['frame'])
+        tensor, img_np = preprocess(img_data)
+        result = run_ensemble(tensor)
+        result['gradcam_image'] = generate_gradcam('EfficientNet', tensor, img_np,
+                                  STRESS_CLASSES.index(result['stress_type']))
+        session['last_diagnosis'] = {k:v for k,v in result.items() if 'image' not in k and 'chart' not in k}
+        return jsonify(result)
+    except Exception as e:
+        traceback.print_exc(); return jsonify({'error':str(e)}),500
+
+# ── FEATURE 2: Chatbot ────────────────────────────────────────────────────────
+@app.route('/chat', methods=['POST'])
+def chat():
+    data = request.get_json()
+    if not data or 'message' not in data: return jsonify({'error':'No message'}),400
+    user_msg  = data['message']
+    diagnosis = session.get('last_diagnosis')
+    sid = session.get('session_id', 'default')
+    save_chat_message(sid, 'user', user_msg)
+    response = get_chatbot_response(user_msg, diagnosis)
+    save_chat_message(sid, 'assistant', response)
+    return jsonify({'response': response})
+
+# ── FEATURE 3: Timeline ───────────────────────────────────────────────────────
+@app.route('/timeline/<plant_id>')
+def timeline(plant_id):
+    tl = get_plant_timeline(plant_id)
+    chart = make_timeline_chart(tl)
+    return jsonify({'timeline': tl, 'chart': chart})
+
+@app.route('/plants')
+def plants():
