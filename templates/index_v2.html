@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PhytoSense AI v2</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600;700&family=JetBrains+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#060e08;--bg2:#0a1a0d;--bg3:#0e2412;--green:#00e05a;--green2:#009940;--green3:#1a5a30;--text:#c8e6c9;--muted:#4a7a55;--border:rgba(0,224,90,.13);--red:#ff4444;--orange:#ff9800;--yellow:#ffe55c;--teal:#00b4a0;--gold:#f5c518}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh}
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,255,70,.012) 2px,rgba(0,255,70,.012) 4px);pointer-events:none;z-index:9999}
+
+/* NAV */
+nav{position:sticky;top:0;z-index:100;background:rgba(6,14,8,.95);backdrop-filter:blur(16px);border-bottom:1px solid var(--border);padding:0 24px}
+.nav-inner{max-width:1280px;margin:0 auto;height:58px;display:flex;align-items:center;gap:12px}
+.logo{font-family:'Cormorant Garamond',serif;font-size:20px;color:var(--green);font-weight:700}
+.logo span{color:var(--text)}
+.nav-tabs{display:flex;gap:4px;margin-left:auto}
+.tab{padding:7px 14px;border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted);cursor:pointer;border:1px solid transparent;transition:all .25s;letter-spacing:1px;background:transparent}
+.tab:hover{color:var(--green);border-color:var(--border)}
+.tab.active{color:var(--green);border-color:var(--green);background:rgba(0,224,90,.06)}
+.badge-v2{font-family:'JetBrains Mono',monospace;font-size:8px;background:rgba(0,180,160,.15);border:1px solid var(--teal);color:var(--teal);padding:2px 7px;border-radius:10px;margin-left:6px}
+
+/* PAGES */
+.page{display:none;max-width:1280px;margin:0 auto;padding:28px 20px 80px}
+.page.active{display:block}
+
+/* CARDS */
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.card-hdr{padding:10px 16px;border-bottom:1px solid var(--border);font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:2.5px;display:flex;justify-content:space-between;align-items:center}
+.card-body{padding:16px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+@media(max-width:768px){.grid2,.grid3{grid-template-columns:1fr}.nav-tabs{gap:2px}.tab{padding:5px 8px;font-size:8px}}
+
+/* PAGE TITLES */
+.page-title{font-family:'Cormorant Garamond',serif;font-size:28px;color:var(--text);margin-bottom:6px}
+.page-sub{font-size:12px;color:var(--muted);margin-bottom:24px}
+
+/* UPLOAD */
+.drop-zone{border:2px dashed rgba(0,224,90,.22);border-radius:14px;padding:52px 32px;text-align:center;cursor:pointer;background:rgba(10,26,13,.4);transition:all .3s}
+.drop-zone:hover,.drop-zone.over{border-color:var(--green);background:rgba(0,224,90,.05)}
+.drop-zone input{display:none}
+.drop-icon{font-size:48px;margin-bottom:16px;display:block}
+.drop-title{font-family:'Cormorant Garamond',serif;font-size:22px;color:var(--text);margin-bottom:6px}
+.drop-sub{font-size:12px;color:var(--muted)}
+
+/* BUTTONS */
+.btn{padding:11px 22px;border-radius:8px;font-family:'JetBrains Mono',monospace;font-size:10px;cursor:pointer;letter-spacing:1.5px;text-transform:uppercase;transition:all .3s;border:none}
+.btn-primary{background:linear-gradient(135deg,var(--green2),#007733);color:#000;font-weight:600;box-shadow:0 0 20px rgba(0,200,80,.3)}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 0 32px rgba(0,200,80,.5)}
+.btn-secondary{background:transparent;border:1px solid var(--border);color:var(--muted)}
+.btn-secondary:hover{border-color:var(--green);color:var(--green)}
+.btn-teal{background:linear-gradient(135deg,#007a6e,#005a52);color:#fff}
+.btn-row{display:flex;gap:10px;margin-top:16px}
+
+/* RESULTS HEADER */
+.result-header{padding:20px 24px;border-radius:12px;background:var(--bg2);border:1px solid var(--border);margin-bottom:20px;display:flex;align-items:center;flex-wrap:wrap;gap:14px}
+.r-stress{font-family:'Cormorant Garamond',serif;font-size:28px;color:var(--green);font-weight:700}
+.sev-badge{padding:5px 14px;border-radius:20px;font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:1px}
+.sev-None{background:rgba(76,175,80,.12);border:1px solid #4caf50;color:#4caf50}
+.sev-Mild{background:rgba(255,229,92,.1);border:1px solid var(--yellow);color:var(--yellow)}
+.sev-Moderate{background:rgba(255,152,0,.12);border:1px solid var(--orange);color:var(--orange)}
+.sev-Severe{background:rgba(255,68,68,.12);border:1px solid var(--red);color:var(--red)}
+.conf-val{font-family:'Cormorant Garamond',serif;font-size:38px;color:var(--green);margin-left:auto}
+
+/* VOTE BARS */
+.vote-row{margin-bottom:14px}
+.vote-top{display:flex;justify-content:space-between;margin-bottom:5px}
+.vote-name{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--green)}
+.vote-conf{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--green)}
+.vote-bar{height:4px;border-radius:2px;background:rgba(0,255,80,.08)}
+.vote-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--green2),var(--green));transition:width 1.2s ease}
+
+/* SEVERITY METER */
+.sev-stages{display:flex;gap:5px;margin-bottom:10px}
+.sev-stage{flex:1;padding:7px 3px;border-radius:6px;text-align:center;font-family:'JetBrains Mono',monospace;font-size:8px;border:1px solid transparent;transition:all .3s}
+.sev-track{height:6px;border-radius:3px;background:linear-gradient(90deg,#4caf50,var(--yellow),var(--orange),var(--red));position:relative}
+.sev-dot{position:absolute;top:50%;width:12px;height:12px;border-radius:50%;border:2px solid #fff;transform:translate(-50%,-50%);transition:left .7s ease}
+
+/* TREATMENT CARDS */
+.treat{padding:12px;border-radius:8px;background:rgba(0,18,9,.6);border-left:3px solid;margin-bottom:8px}
+.treat.High{border-color:var(--red)}.treat.Medium{border-color:var(--orange)}.treat.Low{border-color:#4caf50}
+.treat-top{display:flex;justify-content:space-between;margin-bottom:4px}
+.treat-title{font-size:12px;font-weight:500;color:var(--text)}
+.urg{font-family:'JetBrains Mono',monospace;font-size:7px;padding:2px 7px;border-radius:10px;letter-spacing:1px}
+.urg-High{background:rgba(255,68,68,.15);border:1px solid var(--red);color:var(--red)}
+.urg-Medium{background:rgba(255,152,0,.12);border:1px solid var(--orange);color:var(--orange)}
+.urg-Low{background:rgba(76,175,80,.1);border:1px solid #4caf50;color:#4caf50}
+.treat-desc{font-size:11px;color:var(--muted);line-height:1.55}
+
+/* WEBCAM */
+#webcam-video{width:100%;border-radius:8px;display:block;background:#000}
+.webcam-overlay{position:relative}
+.webcam-overlay canvas{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;border-radius:8px}
+.webcam-result-mini{padding:12px;border-radius:8px;background:rgba(0,18,9,.85);border:1px solid var(--border);margin-top:10px;min-height:60px}
+.pulse-ring{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--red);animation:pulse-r 1s infinite}
+@keyframes pulse-r{0%,100%{box-shadow:0 0 0 0 rgba(255,68,68,.5)}50%{box-shadow:0 0 0 6px rgba(255,68,68,0)}}
+
+/* CHATBOT */
+.chat-box{height:380px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:14px;background:rgba(0,8,4,.4);border-radius:8px;margin-bottom:12px}
+.chat-msg{max-width:82%;padding:10px 14px;border-radius:10px;font-size:12px;line-height:1.6}
+.chat-msg.user{background:rgba(0,153,64,.18);border:1px solid rgba(0,224,90,.2);color:var(--text);align-self:flex-end;border-radius:10px 10px 2px 10px}
+.chat-msg.bot{background:rgba(0,20,10,.7);border:1px solid var(--border);color:var(--text);align-self:flex-start;border-radius:10px 10px 10px 2px}
+.chat-msg.bot strong{color:var(--green)}
+.chat-input-row{display:flex;gap:8px}
+.chat-input{flex:1;padding:10px 14px;background:rgba(0,18,9,.6);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:12px;outline:none}
+.chat-input:focus{border-color:var(--green)}
+.quick-btns{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.qbtn{padding:5px 10px;border-radius:14px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:10px;cursor:pointer;transition:all .2s;font-family:'DM Sans',sans-serif}
+.qbtn:hover{border-color:var(--green);color:var(--green)}
+
+/* BATCH */
+.batch-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;margin-top:16px}
+.batch-card{border-radius:10px;overflow:hidden;background:var(--bg3);border:1px solid var(--border)}
+.batch-img{width:100%;height:140px;object-fit:cover;display:block}
+.batch-info{padding:10px}
+.batch-stress{font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:1px;margin-bottom:3px}
+.batch-sev{font-size:10px;color:var(--muted)}
+.batch-conf{font-family:'Cormorant Garamond',serif;font-size:20px;color:var(--green)}
+.summary-bar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.sum-chip{padding:6px 14px;border-radius:20px;font-family:'JetBrains Mono',monospace;font-size:9px;border:1px solid var(--border);color:var(--text)}
+
+/* TIMELINE */
+.timeline-list{display:flex;flex-direction:column;gap:0}
+.tl-item{display:flex;gap:14px;padding:12px 0;border-bottom:1px solid rgba(0,255,80,.06)}
+.tl-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0;margin-top:5px}
+.tl-date{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted);margin-bottom:3px}
+.tl-stress{font-size:13px;font-weight:500;color:var(--text)}
+.tl-conf{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--green)}
+.plant-selector{display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap}
+.plant-chip{padding:7px 16px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;font-family:'JetBrains Mono',monospace;font-size:9px;transition:all .2s}
+.plant-chip:hover,.plant-chip.active{border-color:var(--green);color:var(--green);background:rgba(0,224,90,.05)}
+
+/* AREA BAR */
+.area-bar{height:6px;border-radius:3px;background:rgba(0,255,80,.08);margin:8px 0}
+.area-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--green2),var(--green));transition:width 1.4s ease}
+
+/* LOADING */
+.loading-overlay{display:none;position:fixed;inset:0;background:rgba(6,14,8,.88);z-index:500;flex-direction:column;align-items:center;justify-content:center}
+.loading-overlay.show{display:flex}
+.load-title{font-family:'Cormorant Garamond',serif;font-size:24px;color:var(--green);margin-bottom:8px}
+.load-sub{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:2px;margin-bottom:28px}
+.pipe-row{display:flex;align-items:center;gap:0}
+.pnode{width:64px;height:64px;border-radius:50%;border:2px solid rgba(0,224,90,.2);display:flex;flex-direction:column;align-items:center;justify-content:center;transition:all .4s}
+.pnode.active{border-color:var(--green);background:rgba(0,224,90,.08);box-shadow:0 0 18px rgba(0,224,90,.3);animation:np 1s infinite}
+.pnode.done{border-color:var(--green2);background:rgba(0,224,90,.04)}
+@keyframes np{0%,100%{box-shadow:0 0 18px rgba(0,224,90,.3)}50%{box-shadow:0 0 30px rgba(0,224,90,.5)}}
+.pline{width:32px;height:2px;background:rgba(0,224,90,.12);transition:background .4s}
+.pline.done{background:var(--green2)}
+.load-msg{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--green);letter-spacing:2px;margin-top:20px;animation:blink 1.2s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* IMG CONTAINER */
+.img-wrap{position:relative}
+.img-wrap img{width:100%;display:block}
+.img-wrap canvas{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none}
+
+/* PLANT SAVE FORM */
+.save-form{background:rgba(0,18,9,.5);border:1px solid var(--border);border-radius:10px;padding:14px;margin-top:14px}
+.form-row{display:flex;gap:10px;margin-bottom:10px}
+.form-input{flex:1;padding:8px 12px;background:rgba(0,18,9,.7);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:12px;outline:none}
+.form-input:focus{border-color:var(--green)}
+
+/* FADE IN */
+.fade{animation:fi .5s ease forwards}
+@keyframes fi{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+
+/* TELEGRAM INFO BOX */
+.telegram-box{padding:20px;border-radius:12px;background:linear-gradient(135deg,rgba(0,100,200,.1),rgba(0,50,100,.05));border:1px solid rgba(0,150,255,.2)}
+.tg-step{display:flex;gap:12px;margin-bottom:14px;align-items:flex-start}
+.tg-num{width:26px;height:26px;border-radius:50%;background:rgba(0,150,255,.2);border:1px solid rgba(0,150,255,.4);color:#4da6ff;font-family:'JetBrains Mono',monospace;font-size:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px}
+.code-block{background:rgba(0,0,0,.5);border:1px solid rgba(0,255,80,.15);border-radius:6px;padding:10px 14px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--green);margin-top:8px;overflow-x:auto}
+</style>
+</head>
+<body>
+
+<!-- LOADING OVERLAY -->
+<div class="loading-overlay" id="loading-overlay">
+  <div class="load-title">Analysing Leaf...</div>
+  <div class="load-sub">ENSEMBLE PIPELINE RUNNING</div>
+  <div class="pipe-row">
+    <div class="pnode" id="pn0"><span style="font-size:16px">📸</span><span style="font-family:'JetBrains Mono',monospace;font-size:6px;color:var(--muted);margin-top:2px">INPUT</span></div>
+    <div class="pline" id="pl0"></div>
+    <div class="pnode" id="pn1"><span style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted)">CNN</span></div>
+    <div class="pline" id="pl1"></div>
+    <div class="pnode" id="pn2"><span style="font-family:'JetBrains Mono',monospace;font-size:7px;color:var(--muted)">ResNet</span><span style="font-family:'JetBrains Mono',monospace;font-size:7px;color:var(--muted)">50</span></div>
+    <div class="pline" id="pl2"></div>
+    <div class="pnode" id="pn3"><span style="font-family:'JetBrains Mono',monospace;font-size:7px;color:var(--muted)">Effic</span><span style="font-family:'JetBrains Mono',monospace;font-size:7px;color:var(--muted)">Net</span></div>
+    <div class="pline" id="pl3"></div>
+    <div class="pnode" id="pn4"><span style="font-size:14px">🗳️</span><span style="font-family:'JetBrains Mono',monospace;font-size:6px;color:var(--muted);margin-top:2px">VOTE</span></div>
+  </div>
+  <div class="load-msg" id="load-msg">INITIALISING...</div>
+</div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-inner">
+    <div class="logo">Phyto<span>Sense</span> AI <span class="badge-v2">v2.0</span></div>
+    <div class="nav-tabs">
+      <div class="tab active" onclick="showPage('diagnose')">🔬 DIAGNOSE</div>
+      <div class="tab" onclick="showPage('webcam')">📹 WEBCAM</div>
+      <div class="tab" onclick="showPage('batch')">📦 BATCH</div>
+      <div class="tab" onclick="showPage('timeline')">📈 TIMELINE</div>
+      <div class="tab" onclick="showPage('chatbot')">💬 PLANT DOCTOR</div>
+      <div class="tab" onclick="showPage('telegram')">✈️ TELEGRAM</div>
+      <div class="tab" onclick="showPage('evaluation')">📊 EVALUATION</div>
+      <div class="tab" onclick="showPage('compare')">⚖️ COMPARE</div>
+    </div>
+  </div>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════
+     PAGE 1: DIAGNOSE
+══════════════════════════════════════════════════ -->
+<div class="page active" id="page-diagnose">
+  <div class="page-title">Plant Stress Diagnosis</div>
+  <div class="page-sub">Upload a leaf image for full AI analysis — CNN + ResNet50 + EfficientNet ensemble</div>
+
+  <div id="upload-area">
+    <div class="drop-zone" id="dz" ondragover="ev(event,true)" ondragleave="ev(event,false)" ondrop="drop(event)" onclick="document.getElementById('fi').click()">
+      <input type="file" id="fi" accept="image/*" onchange="fileSelected(this.files[0])">
+      <span class="drop-icon">🍃</span>
+      <div class="drop-title">Upload a Leaf Image</div>
+      <div class="drop-sub">Drag & drop or click · JPG PNG WEBP · Max 16MB</div>
+      <button class="btn btn-primary" style="margin-top:18px" onclick="event.stopPropagation();document.getElementById('fi').click()">▶ CHOOSE IMAGE</button>
+    </div>
+
+    <!-- Save to timeline form -->
+    <div class="save-form" style="margin-top:14px">
+      <div style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:2px;margin-bottom:10px">TRACK IN PROGRESSION TIMELINE (OPTIONAL)</div>
+      <div class="form-row">
+        <input class="form-input" id="plant-id" placeholder="Plant ID (e.g. tomato-01)" oninput="this.value=this.value.replace(/\s/g,'')">
+        <input class="form-input" id="plant-name" placeholder="Plant name (e.g. Cherry Tomato)">
+        <input class="form-input" id="scan-notes" placeholder="Notes (optional)">
+      </div>
+    </div>
+  </div>
+
+  <div id="results-area" style="display:none">
+    <!-- Summary -->
+    <div class="result-header fade">
+      <div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:2px;margin-bottom:4px">DIAGNOSIS</div>
+        <div class="r-stress" id="r-stress">—</div>
+      </div>
+      <div id="r-sev" class="sev-badge">—</div>
+      <div style="margin-left:auto;text-align:right">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:2px">ENSEMBLE CONFIDENCE</div>
+        <div class="conf-val" id="r-conf">—</div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <!-- Grad-CAM -->
+        <div class="card fade">
+          <div class="card-hdr">GRAD-CAM++ HEATMAP
+            <button class="btn btn-secondary" style="padding:3px 9px;font-size:7px" onclick="toggleHeat()">HEATMAP ON</button>
+          </div>
+          <div class="img-wrap">
+            <img id="r-orig" src="" alt="">
+            <canvas id="r-canvas"></canvas>
+          </div>
+          <div style="padding:8px 14px;border-top:1px solid var(--border)">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px">
+              <span style="font-family:'JetBrains Mono',monospace;font-size:7px;color:var(--muted)">LOW</span>
+              <div style="flex:1;height:4px;border-radius:2px;background:linear-gradient(90deg,#00e650,#ffe000,#ff9100,#ff2020)"></div>
+              <span style="font-family:'JetBrains Mono',monospace;font-size:7px;color:var(--muted)">HIGH</span>
+            </div>
+            <div style="font-family:'JetBrains Mono',monospace;font-size:7.5px;color:var(--muted);text-align:center">Stress activation · <span id="r-area">0</span>% leaf area affected</div>
+          </div>
+        </div>
+        <!-- Prob chart -->
+        <div class="card fade">
+          <div class="card-hdr">CLASS PROBABILITIES</div>
+          <img id="r-chart" style="width:100%;background:var(--bg3)">
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <!-- Votes -->
+        <div class="card fade">
+          <div class="card-hdr">ENSEMBLE MODEL VOTES</div>
+          <div class="card-body" id="r-votes"></div>
+        </div>
+        <!-- Severity -->
+        <div class="card fade">
+          <div class="card-hdr">SEVERITY ASSESSMENT</div>
+          <div class="card-body">
+            <div class="sev-stages">
+              <div class="sev-stage" id="ss-None" style="color:#2a4a30">NONE</div>
+              <div class="sev-stage" id="ss-Mild" style="color:#2a4a30">MILD</div>
+              <div class="sev-stage" id="ss-Moderate" style="color:#2a4a30">MODERATE</div>
+              <div class="sev-stage" id="ss-Severe" style="color:#2a4a30">SEVERE</div>
+            </div>
+            <div class="sev-track"><div class="sev-dot" id="sev-dot" style="left:2%;background:#4caf50"></div></div>
+          </div>
+        </div>
+        <!-- Treatments -->
+        <div class="card fade">
+          <div class="card-hdr">TREATMENT RECOMMENDATIONS</div>
+          <div class="card-body" id="r-treats"></div>
+        </div>
+        <div class="btn-row fade">
+          <button class="btn btn-primary" onclick="resetDiagnose()">+ NEW SCAN</button>
+          <button class="btn btn-secondary" onclick="showPage('chatbot')">💬 ASK PLANT DOCTOR</button>
+          <button class="btn btn-teal" onclick="saveToTimeline()">📈 SAVE TO TIMELINE</button>
