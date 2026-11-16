@@ -616,3 +616,250 @@ function showResults(d) {
   if(d.low_confidence) {
     const warn = document.createElement('div');
     warn.id = 'conf-warning';
+    warn.style.cssText = 'margin-top:10px;padding:10px 16px;border-radius:8px;background:rgba(255,152,0,.1);border:1px solid var(--orange);font-size:11px;color:var(--orange)';
+    warn.innerHTML = '⚠️ <strong>Low Confidence Warning</strong> — ' + d.confidence_warning;
+    document.getElementById('results-area').insertBefore(warn, document.getElementById('results-area').firstChild);
+  }
+  document.getElementById('r-conf').textContent   = d.confidence+'%';
+  document.getElementById('r-area').textContent   = d.affected_percentage;
+  // Auto-clear plant ID after saving so next scan gets fresh ID
+  document.getElementById('plant-id').value = '';
+  document.getElementById('plant-name').value = '';
+  document.getElementById('scan-notes').value = '';
+  const sb = document.getElementById('r-sev');
+  sb.textContent = d.severity+' SEVERITY'; sb.className='sev-badge sev-'+d.severity;
+
+  if(d.original_image) { document.getElementById('r-orig').src='data:image/jpeg;base64,'+d.original_image; }
+  if(d.gradcam_image) drawHeatCanvas(d.gradcam_image);
+  if(d.prob_chart) document.getElementById('r-chart').src='data:image/png;base64,'+d.prob_chart;
+
+  // Severity meter
+  ['None','Mild','Moderate','Severe'].forEach(s=>{
+    const el=document.getElementById('ss-'+s);
+    if(s===d.severity){ el.style.background=SEV_COL[s]+'22'; el.style.borderColor=SEV_COL[s]; el.style.color=SEV_COL[s]; el.style.border='1px solid '+SEV_COL[s]; }
+    else { el.style.background=''; el.style.border='1px solid transparent'; el.style.color='#2a4a30'; }
+  });
+  setTimeout(()=>{ const dot=document.getElementById('sev-dot'); dot.style.left=SEV_POS[d.severity]+'%'; dot.style.background=SEV_COL[d.severity]; dot.style.boxShadow='0 0 8px '+SEV_COL[d.severity]; },300);
+
+  // Votes
+  const vEl=document.getElementById('r-votes'); vEl.innerHTML='';
+  Object.entries(d.individual_models).forEach(([name,v])=>{
+    vEl.innerHTML+=`<div class="vote-row"><div class="vote-top"><span class="vote-name">${name}</span><div style="display:flex;gap:10px;align-items:center"><span style="font-size:11px;color:var(--muted)">${v.prediction}</span><span class="vote-conf">${v.confidence}%</span></div></div><div class="vote-bar"><div class="vote-fill" data-w="${v.confidence}" style="width:0%"></div></div></div>`;
+  });
+  setTimeout(()=>document.querySelectorAll('.vote-fill').forEach(el=>el.style.width=el.dataset.w+'%'),300);
+
+  // Treatments
+  const tEl=document.getElementById('r-treats'); tEl.innerHTML='';
+  d.treatments.forEach(t=>{
+    tEl.innerHTML+=`<div class="treat ${t.urgency}"><div class="treat-top"><span class="treat-title">${t.title}</span><span class="urg urg-${t.urgency}">${t.urgency.toUpperCase()}</span></div><div class="treat-desc">${t.description}</div></div>`;
+  });
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function drawHeatCanvas(b64) {
+  const img=new Image(), cv=document.getElementById('r-canvas'), or=document.getElementById('r-orig');
+  img.onload=()=>{ cv.width=or.naturalWidth||400; cv.height=or.naturalHeight||400; cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height); cv.style.opacity=heatOn?'1':'0'; };
+  img.src='data:image/png;base64,'+b64;
+}
+
+function toggleHeat() { heatOn=!heatOn; document.getElementById('r-canvas').style.opacity=heatOn?'1':'0'; event.target.textContent=heatOn?'HEATMAP ON':'HEATMAP OFF'; event.target.style.borderColor=heatOn?'var(--green)':'var(--border)'; }
+function resetDiagnose() { currentFile=null; lastDiagnosis=null; document.getElementById('upload-area').style.display='block'; document.getElementById('results-area').style.display='none'; document.getElementById('fi').value=''; }
+
+function saveToTimeline() {
+  const pid=document.getElementById('plant-id').value;
+  if(!pid) {
+    const id = prompt('Enter a Plant ID to save this scan (e.g. tomato-01):');
+    if(!id) return;
+    document.getElementById('plant-id').value = id;
+  }
+  alert('✅ Saved to timeline for plant: '+pid+'\nGo to the Timeline tab to view progression.');
+}
+
+// ── WEBCAM  (Novel Feature #1) ────────────────────────────────────────────────
+async function toggleCam() {
+  if(!camRunning) {
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:640,height:480}});
+      document.getElementById('webcam-video').srcObject = camStream;
+      camRunning=true;
+      document.getElementById('cam-btn').textContent='⏹ STOP CAMERA';
+      document.getElementById('snap-btn').style.display='block';
+      document.getElementById('cam-live-dot').style.display='inline-block';
+      document.getElementById('cam-status').textContent='LIVE';
+      document.getElementById('cam-status').style.color='var(--green)';
+    } catch(e) { alert('Camera access denied: '+e.message); }
+  } else {
+    if(camStream) camStream.getTracks().forEach(t=>t.stop());
+    if(camInterval) clearInterval(camInterval);
+    camRunning=false; camStream=null; camInterval=null;
+    document.getElementById('webcam-video').srcObject=null;
+    document.getElementById('cam-btn').textContent='▶ START CAMERA';
+    document.getElementById('snap-btn').style.display='none';
+    document.getElementById('cam-live-dot').style.display='none';
+    document.getElementById('cam-status').textContent='INACTIVE';
+    document.getElementById('cam-status').style.color='var(--muted)';
+  }
+}
+
+async function snapAndAnalyse() {
+  const video=document.getElementById('webcam-video');
+  const cv=document.getElementById('webcam-canvas');
+  cv.width=video.videoWidth; cv.height=video.videoHeight;
+  cv.getContext('2d').drawImage(video,0,0);
+  const frame = cv.toDataURL('image/jpeg',0.85);
+  document.getElementById('cam-result').innerHTML='<div style="color:var(--green);font-family:\'JetBrains Mono\',monospace;font-size:10px;letter-spacing:2px">ANALYSING...</div>';
+  try {
+    const r = await fetch('/webcam_analyse',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({frame})});
+    const d = await r.json();
+    if(d.error) throw new Error(d.error);
+    const sevCol={None:'#4caf50',Mild:'#ffe55c',Moderate:'#ff9800',Severe:'#ff4444'};
+    document.getElementById('cam-result').innerHTML=`
+      <div style="text-align:center">
+        <div style="font-family:'Cormorant Garamond',serif;font-size:22px;color:${d.low_confidence?'var(--orange)':'var(--green)'};margin-bottom:6px">${d.stress_type}</div>
+        <div style="display:flex;justify-content:center;gap:12px;margin-bottom:8px">
+          <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:${d.low_confidence?'var(--orange)':'var(--green)'}">${d.confidence}%</span>
+          <span class="sev-badge sev-${d.severity}" style="font-size:8px">${d.severity}</span>
+        </div>
+        <div style="font-size:11px;color:var(--muted)">Area affected: ${d.affected_percentage}%</div>
+        ${d.low_confidence ? `
+        <div style="margin-top:10px;padding:8px 12px;border-radius:8px;background:rgba(255,152,0,.1);border:1px solid var(--orange);font-size:10px;color:var(--orange);text-align:left">
+          ⚠️ ${d.confidence_warning}
+        </div>` : ''}
+      </div>`;
+    if(d.gradcam_image){
+      const gi=document.getElementById('cam-gradcam');
+      gi.src='data:image/png;base64,'+d.gradcam_image; gi.style.display='block';
+      document.getElementById('cam-gradcam-empty').style.display='none';
+    }
+    lastDiagnosis=d;
+  } catch(e) { document.getElementById('cam-result').innerHTML='<span style="color:var(--red)">Error: '+e.message+'</span>'; }
+}
+
+// ── BATCH  (Novel Feature #4) ─────────────────────────────────────────────────
+async function runBatch(files) {
+  if(!files||files.length===0) return;
+  const fd=new FormData();
+  Array.from(files).forEach(f=>fd.append('images',f));
+  startPipeline();
+  try {
+    const r=await fetch('/batch_analyse',{method:'POST',body:fd});
+    const d=await r.json();
+    await new Promise(r=>setTimeout(r,600));
+    stopPipeline();
+    showBatchResults(d);
+  } catch(e){ stopPipeline(); alert('Batch error: '+e.message); }
+}
+
+function showBatchResults(d) {
+  document.getElementById('batch-results').style.display='block';
+  const stressColors={'Healthy':'#4caf50','Leaf Disease':'#ff4444','Drought Stress':'#ff9800','Nutrient Deficiency':'#ffe55c','Pest Damage':'#00b4a0'};
+  const sumEl=document.getElementById('batch-summary');
+  sumEl.innerHTML=`<div class="sum-chip" style="border-color:var(--green);color:var(--green)">✅ ${d.total} IMAGES ANALYSED</div>`
+    +Object.entries(d.summary).map(([k,v])=>`<div class="sum-chip" style="border-color:${stressColors[k]||'var(--border)'};color:${stressColors[k]||'var(--text)'}">${k}: ${v}</div>`).join('');
+
+  const grid=document.getElementById('batch-grid'); grid.innerHTML='';
+  d.results.forEach(res=>{
+    if(res.error){ grid.innerHTML+=`<div class="batch-card"><div style="padding:12px;font-size:11px;color:var(--red)">⚠️ ${res.filename}<br>${res.error}</div></div>`; return; }
+    const sc=stressColors[res.stress_type]||'var(--green)';
+    grid.innerHTML+=`
+      <div class="batch-card fade">
+        ${res.gradcam_image?`<img class="batch-img" src="data:image/png;base64,${res.gradcam_image}" alt="">`:`<img class="batch-img" src="data:image/jpeg;base64,${res.thumbnail}" alt="">`}
+        <div class="batch-info">
+          <div class="batch-stress" style="color:${sc}">${res.stress_type}</div>
+          <div class="batch-sev">${res.severity} severity</div>
+          <div class="batch-conf">${res.confidence}%</div>
+          <div style="font-size:9px;color:var(--muted);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${res.filename}</div>
+        </div>
+      </div>`;
+  });
+  window.scrollTo({top:300,behavior:'smooth'});
+}
+
+// ── TIMELINE  (Novel Feature #3) ──────────────────────────────────────────────
+async function loadPlants() {
+  document.getElementById('plant-list').innerHTML = '';
+  document.getElementById('timeline-content').style.display='none';
+  const r=await fetch('/plants'); const d=await r.json();
+  if(!d.plants||d.plants.length===0){
+    document.getElementById('no-plants').style.display='block';
+    document.getElementById('timeline-area').style.display='none'; return;
+  }
+  document.getElementById('no-plants').style.display='none';
+  document.getElementById('timeline-area').style.display='block';
+  const pl=document.getElementById('plant-list'); pl.innerHTML='';
+  d.plants.forEach(p=>{
+    pl.innerHTML+=`<div class="plant-chip" onclick="loadTimeline('${p.plant_id}',this)">${p.plant_name} <span style="opacity:.5">(${p.scan_count} scans)</span></div>`;
+  });
+}
+
+async function loadTimeline(plantId, el) {
+  document.querySelectorAll('.plant-chip').forEach(c=>c.classList.remove('active'));
+  if(el) el.classList.add('active');
+  const r=await fetch('/timeline/'+plantId); const d=await r.json();
+  document.getElementById('timeline-content').style.display='grid';
+  if(d.chart) document.getElementById('tl-chart').src='data:image/png;base64,'+d.chart;
+  const sevDot={None:'#4caf50',Mild:'#ffe55c',Moderate:'#ff9800',Severe:'#ff4444'};
+  const listEl=document.getElementById('tl-list'); listEl.innerHTML='';
+  d.timeline.reverse().forEach(t=>{
+    listEl.innerHTML+=`
+      <div class="tl-item">
+        <div class="tl-dot" style="background:${sevDot[t.severity]||'var(--muted)'}"></div>
+        <div>
+          <div class="tl-date">${t.scan_date}</div>
+          <div class="tl-stress">${t.stress_type} <span class="tl-conf">${t.confidence}%</span></div>
+          <div style="font-size:10px;color:${sevDot[t.severity]}">${t.severity} severity · ${t.affected_pct}% affected</div>
+          ${t.notes?`<div style="font-size:10px;color:var(--muted);margin-top:3px;font-style:italic">${t.notes}</div>`:''}
+        </div>
+      </div>`;
+  });
+}
+
+// ── CHATBOT  (Novel Feature #2) ───────────────────────────────────────────────
+function updateChatCtx() {
+  if(!lastDiagnosis) return;
+  const d=lastDiagnosis;
+  document.getElementById('chat-diagnosis-ctx').innerHTML=`
+    <div style="font-family:'Cormorant Garamond',serif;font-size:18px;color:var(--green);margin-bottom:6px">${d.stress_type}</div>
+    <div style="display:flex;gap:10px;margin-bottom:8px">
+      <span class="sev-badge sev-${d.severity}">${d.severity}</span>
+      <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--green)">${d.confidence}%</span>
+    </div>
+    <div style="font-size:11px;color:var(--muted)">Area affected: ${d.affected_percentage}%</div>`;
+}
+
+function appendMsg(role, text) {
+  const box=document.getElementById('chat-box');
+  const div=document.createElement('div');
+  div.className='chat-msg '+role;
+  div.innerHTML=text.replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>');
+  box.appendChild(div); box.scrollTop=box.scrollHeight;
+}
+
+async function sendChat() {
+  const inp=document.getElementById('chat-input');
+  const msg=inp.value.trim(); if(!msg) return;
+  inp.value=''; appendMsg('user', msg);
+  appendMsg('bot','<span style="opacity:.5;font-style:italic">Thinking...</span>');
+  try {
+    const r=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:msg})});
+    const d=await r.json();
+    document.querySelectorAll('.chat-msg.bot').forEach((el,i,arr)=>{ if(i===arr.length-1) el.innerHTML=d.response.replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>'); });
+    updateChatCtx();
+  } catch(e){ appendMsg('bot','Sorry, I encountered an error. Please try again.'); }
+}
+
+function quickAsk(q) { document.getElementById('chat-input').value=q; sendChat(); }
+// ── EVALUATION  ──────────────────────────────────────────────
+let evalLoaded = false;
+async function loadEvaluation() {
+  if (evalLoaded) return;
+  try {
+    const r = await fetch('/evaluation');
+    const d = await r.json();
+    if (d.charts) {
+      if(d.charts.confusion_matrices)
+        document.getElementById('chart-confusion').src = 'data:image/png;base64,'+d.charts.confusion_matrices;
+      if(d.charts.per_class_f1)
+        document.getElementById('chart-f1').src = 'data:image/png;base64,'+d.charts.per_class_f1;
+      if(d.charts.model_comparison)
+        document.getElementById('chart-comparison').src = 'data:image/png;base64,'+d.charts.model_comparison;
