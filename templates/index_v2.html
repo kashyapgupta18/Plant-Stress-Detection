@@ -307,3 +307,312 @@ nav{position:sticky;top:0;z-index:100;background:rgba(6,14,8,.95);backdrop-filte
           <button class="btn btn-primary" onclick="resetDiagnose()">+ NEW SCAN</button>
           <button class="btn btn-secondary" onclick="showPage('chatbot')">💬 ASK PLANT DOCTOR</button>
           <button class="btn btn-teal" onclick="saveToTimeline()">📈 SAVE TO TIMELINE</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     PAGE 2: WEBCAM  (Novel Feature #1)
+══════════════════════════════════════════════════ -->
+<div class="page" id="page-webcam">
+  <div class="page-title">Live Webcam Detection</div>
+  <div class="page-sub">Point your camera at a leaf — real-time stress detection every 3 seconds</div>
+
+  <div class="grid2">
+    <div>
+      <div class="card">
+        <div class="card-hdr">
+          LIVE FEED
+          <div style="display:flex;gap:8px;align-items:center">
+            <span class="pulse-ring" id="cam-live-dot" style="display:none"></span>
+            <span id="cam-status" style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted)">INACTIVE</span>
+          </div>
+        </div>
+        <div style="padding:10px">
+          <div class="webcam-overlay">
+            <video id="webcam-video" autoplay playsinline muted></video>
+          </div>
+          <canvas id="webcam-canvas" style="display:none"></canvas>
+          <div class="btn-row" style="margin-top:10px">
+            <button class="btn btn-primary" id="cam-btn" onclick="toggleCam()">▶ START CAMERA</button>
+            <button class="btn btn-secondary" id="snap-btn" onclick="snapAndAnalyse()" style="display:none">📸 SNAP & ANALYSE</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card" style="margin-bottom:14px">
+        <div class="card-hdr">REAL-TIME RESULT</div>
+        <div class="card-body">
+          <div id="cam-result" style="color:var(--muted);font-size:12px;text-align:center;padding:20px">
+            Start camera and point at a leaf
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr">GRAD-CAM OVERLAY</div>
+        <img id="cam-gradcam" style="width:100%;display:none;background:var(--bg3);border-radius:0 0 12px 12px">
+        <div id="cam-gradcam-empty" style="padding:40px;text-align:center;color:var(--muted);font-size:12px">Heatmap will appear here after analysis</div>
+      </div>
+    </div>
+  </div>
+
+  <div style="margin-top:14px;padding:12px 16px;border-radius:8px;background:rgba(0,180,160,.07);border:1px solid rgba(0,180,160,.2)">
+    <div style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--teal);letter-spacing:2px;margin-bottom:4px">💡 HOW TO USE</div>
+    <div style="font-size:12px;color:var(--muted)">Hold a leaf close to your camera. Click "Snap & Analyse" for instant diagnosis. The AI will analyse the captured frame and show Grad-CAM++ heatmap overlay.</div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     PAGE 3: BATCH UPLOAD  (Novel Feature #4)
+══════════════════════════════════════════════════ -->
+<div class="page" id="page-batch">
+  <div class="page-title">Batch Field Analysis</div>
+  <div class="page-sub">Upload up to 20 leaf images at once — scan an entire field in one go</div>
+
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-body">
+      <div class="drop-zone" id="batch-dz" onclick="document.getElementById('batch-fi').click()" ondragover="ev(event,true,'batch-dz')" ondragleave="ev(event,false,'batch-dz')" ondrop="batchDrop(event)">
+        <input type="file" id="batch-fi" accept="image/*" multiple onchange="runBatch(this.files)">
+        <span class="drop-icon">📦</span>
+        <div class="drop-title">Upload Multiple Leaf Images</div>
+        <div class="drop-sub">Select up to 20 images at once · Hold Ctrl/Cmd to multi-select</div>
+        <button class="btn btn-primary" style="margin-top:14px" onclick="event.stopPropagation();document.getElementById('batch-fi').click()">▶ SELECT IMAGES</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="batch-results" style="display:none">
+    <div id="batch-summary" class="summary-bar"></div>
+    <div style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:2px;margin-bottom:12px">INDIVIDUAL RESULTS</div>
+    <div class="batch-grid" id="batch-grid"></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     PAGE 4: TIMELINE  (Novel Feature #3)
+══════════════════════════════════════════════════ -->
+<div class="page" id="page-timeline">
+  <div class="page-title">Disease Progression Timeline</div>
+  <div class="page-sub">Track the same plant over multiple scans — see if it's getting better or worse</div>
+
+  <div id="no-plants" style="text-align:center;padding:60px;color:var(--muted)">
+    <div style="font-size:48px;margin-bottom:16px">📈</div>
+    <div style="font-family:'Cormorant Garamond',serif;font-size:22px;color:var(--text);margin-bottom:8px">No Plants Tracked Yet</div>
+    <div style="font-size:13px;margin-bottom:20px">Go to the Diagnose tab, enter a Plant ID, and save your scan to start tracking</div>
+    <button class="btn btn-primary" onclick="showPage('diagnose')">→ START SCANNING</button>
+  </div>
+
+  <div id="timeline-area" style="display:none">
+    <div style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:2px;margin-bottom:10px">SELECT PLANT</div>
+    <div class="plant-selector" id="plant-list"></div>
+
+    <div class="grid2" id="timeline-content" style="display:none">
+      <div>
+        <div class="card">
+          <div class="card-hdr">PROGRESSION CHART</div>
+          <img id="tl-chart" style="width:100%;background:var(--bg3)">
+        </div>
+      </div>
+      <div>
+        <div class="card">
+          <div class="card-hdr">SCAN HISTORY</div>
+          <div class="card-body" style="max-height:420px;overflow-y:auto">
+            <div class="timeline-list" id="tl-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     PAGE 5: CHATBOT  (Novel Feature #2)
+══════════════════════════════════════════════════ -->
+<div class="page" id="page-chatbot">
+  <div class="page-title">Plant Doctor AI 💬</div>
+  <div class="page-sub">Ask anything about your plant's health — powered by PhytoSense knowledge base</div>
+
+  <div class="grid2">
+    <div>
+      <div class="card">
+        <div class="card-hdr">CONVERSATION</div>
+        <div class="card-body">
+          <div class="chat-box" id="chat-box">
+            <div class="chat-msg bot">
+              👋 Hello! I'm your <strong>PhytoSense Plant Doctor</strong>.<br><br>
+              Upload a leaf image from the Diagnose tab first, then I can give you specific advice about your plant's condition.<br><br>
+              Or ask me anything about plant health — I'm here to help! 🌿
+            </div>
+          </div>
+          <div class="quick-btns">
+            <button class="qbtn" onclick="quickAsk('What caused this?')">What caused this?</button>
+            <button class="qbtn" onclick="quickAsk('How do I treat it?')">How to treat?</button>
+            <button class="qbtn" onclick="quickAsk('Will it spread?')">Will it spread?</button>
+            <button class="qbtn" onclick="quickAsk('How long to recover?')">Recovery time?</button>
+            <button class="qbtn" onclick="quickAsk('How should I water my plant?')">Watering advice</button>
+            <button class="qbtn" onclick="quickAsk('Give me farming tips')">Farming tips</button>
+          </div>
+          <div class="chat-input-row">
+            <input class="chat-input" id="chat-input" placeholder="Ask about your plant..." onkeydown="if(event.key==='Enter')sendChat()">
+            <button class="btn btn-primary" onclick="sendChat()">SEND</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <div class="card-hdr">CURRENT DIAGNOSIS CONTEXT</div>
+        <div class="card-body" id="chat-diagnosis-ctx" style="color:var(--muted);font-size:12px">
+          No diagnosis yet. Upload a leaf image from the Diagnose tab first.
+        </div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <div class="card-hdr">WHAT I CAN ANSWER</div>
+        <div class="card-body">
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <div style="font-size:12px;color:var(--text)">🔍 <strong>Causes</strong> — Why does this happen?</div>
+            <div style="font-size:12px;color:var(--text)">💊 <strong>Treatments</strong> — How to cure it?</div>
+            <div style="font-size:12px;color:var(--text)">🛡️ <strong>Prevention</strong> — How to avoid recurrence?</div>
+            <div style="font-size:12px;color:var(--text)">⏱️ <strong>Recovery</strong> — How long will it take?</div>
+            <div style="font-size:12px;color:var(--text)">🌊 <strong>Watering</strong> — How much and when?</div>
+            <div style="font-size:12px;color:var(--text)">🌱 <strong>Fertilising</strong> — What nutrients are needed?</div>
+            <div style="font-size:12px;color:var(--text)">🌿 <strong>General farming tips</strong></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     PAGE 6: TELEGRAM  (Novel Feature #5)
+══════════════════════════════════════════════════ -->
+<div class="page" id="page-telegram">
+  <div class="page-title">Telegram Bot Setup ✈️</div>
+  <div class="page-sub">Let farmers diagnose plants directly from Telegram — send a photo, get instant AI diagnosis</div>
+
+  <div class="grid2">
+    <div>
+      <div class="telegram-box">
+        <div style="font-size:32px;margin-bottom:12px">📱</div>
+        <div style="font-family:'Cormorant Garamond',serif;font-size:20px;color:var(--text);margin-bottom:6px">@PhytoSenseBot on Telegram</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:20px">Farmers can send a leaf photo and get full diagnosis with treatment recommendations — directly in Telegram</div>
+        <div class="tg-step"><div class="tg-num">1</div><div><div style="font-size:13px;color:var(--text)">Install the bot package</div><div class="code-block">pip install python-telegram-bot</div></div></div>
+        <div class="tg-step"><div class="tg-num">2</div><div><div style="font-size:13px;color:var(--text)">Create your bot on Telegram → message @BotFather → /newbot</div></div></div>
+        <div class="tg-step"><div class="tg-num">3</div><div><div style="font-size:13px;color:var(--text)">Set your token in telegram_bot.py then run:</div><div class="code-block">python telegram_bot.py</div></div></div>
+        <div class="tg-step"><div class="tg-num">4</div><div><div style="font-size:13px;color:var(--text)">Send a leaf photo to your bot on Telegram!</div></div></div>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <div class="card-hdr">TELEGRAM BOT FEATURES</div>
+        <div class="card-body">
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <div style="padding:10px;border-radius:8px;background:rgba(0,18,9,.5);border:1px solid var(--border)">
+              <div style="font-size:12px;font-weight:500;color:var(--green);margin-bottom:3px">📸 Photo Diagnosis</div>
+              <div style="font-size:11px;color:var(--muted)">Send any leaf photo → get full stress diagnosis with severity and confidence</div>
+            </div>
+            <div style="padding:10px;border-radius:8px;background:rgba(0,18,9,.5);border:1px solid var(--border)">
+              <div style="font-size:12px;font-weight:500;color:var(--teal);margin-bottom:3px">💬 Inline Q&A Buttons</div>
+              <div style="font-size:11px;color:var(--muted)">Tap buttons for treatment plan, causes, prevention, recovery time</div>
+            </div>
+            <div style="padding:10px;border-radius:8px;background:rgba(0,18,9,.5);border:1px solid var(--border)">
+              <div style="font-size:12px;font-weight:500;color:var(--gold);margin-bottom:3px">🌿 Chat Follow-up</div>
+              <div style="font-size:11px;color:var(--muted)">Ask follow-up questions in plain text — same Plant Doctor AI as the web app</div>
+            </div>
+            <div style="padding:10px;border-radius:8px;background:rgba(0,18,9,.5);border:1px solid var(--border)">
+              <div style="font-size:12px;font-weight:500;color:var(--orange);margin-bottom:3px">🤖 3-Model Ensemble</div>
+              <div style="font-size:11px;color:var(--muted)">Uses same CNN + ResNet50 + EfficientNet ensemble as the web app — 99.5% accuracy</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── GLOBALS ───────────────────────────────────────────────────────────────────
+let heatOn = true, currentFile = null, lastDiagnosis = null;
+let camStream = null, camRunning = false, camInterval = null;
+const SEV_POS = {None:2,Mild:25,Moderate:62,Severe:95};
+const SEV_COL = {None:'#4caf50',Mild:'#ffe55c',Moderate:'#ff9800',Severe:'#ff4444'};
+const PIPE_MSGS = ['Preprocessing...','CNN · Depthwise analysis...','ResNet50 · Residual features...','EfficientNet · Compound scaling...','Ensemble · Weighted voting...'];
+
+// ── NAV ───────────────────────────────────────────────────────────────────────
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  event.target.classList.add('active');
+  if (name==='timeline') { loadPlants(); }
+  if (name==='evaluation') loadEvaluation();
+  if (name==='chatbot' && lastDiagnosis) updateChatCtx();
+  if (name==='compare') { /* ready */ }
+}
+
+// ── DRAG & DROP ───────────────────────────────────────────────────────────────
+function ev(e, over, id='dz') { e.preventDefault(); document.getElementById(id).classList.toggle('over', over); }
+function drop(e) { e.preventDefault(); document.getElementById('dz').classList.remove('over'); fileSelected(e.dataTransfer.files[0]); }
+function batchDrop(e) { e.preventDefault(); document.getElementById('batch-dz').classList.remove('over'); runBatch(e.dataTransfer.files); }
+
+// ── PIPELINE ANIMATION ────────────────────────────────────────────────────────
+let pipeInt = null;
+function startPipeline() {
+  document.getElementById('loading-overlay').classList.add('show');
+  [0,1,2,3,4].forEach(i => { document.getElementById('pn'+i).className='pnode'; if(i<4)document.getElementById('pl'+i).className='pline'; });
+  let step=0; document.getElementById('pn0').classList.add('active'); document.getElementById('load-msg').textContent=PIPE_MSGS[0];
+  pipeInt = setInterval(()=>{
+    document.getElementById('pn'+step).className='pnode done';
+    if(step<4)document.getElementById('pl'+step).className='pline done';
+    step++; if(step<=4){ document.getElementById('pn'+step).classList.add('active'); document.getElementById('load-msg').textContent=PIPE_MSGS[Math.min(step,4)]; }
+    if(step>=4) clearInterval(pipeInt);
+  },800);
+}
+function stopPipeline() { clearInterval(pipeInt); document.getElementById('loading-overlay').classList.remove('show'); }
+
+// ── DIAGNOSE ──────────────────────────────────────────────────────────────────
+function fileSelected(file) { if(!file||!file.type.startsWith('image/'))return; currentFile=file; runAnalyse(file); }
+
+async function runAnalyse(file) {
+  startPipeline();
+  const fd = new FormData();
+  fd.append('image', file);
+  fd.append('plant_id', document.getElementById('plant-id')?.value||'');
+  fd.append('plant_name', document.getElementById('plant-name')?.value||'Unknown');
+  fd.append('notes', document.getElementById('scan-notes')?.value||'');
+  try {
+    const r = await fetch('/analyse', {method:'POST',body:fd});
+    const d = await r.json();
+    if(d.error) throw new Error(d.error);
+    await new Promise(r=>setTimeout(r,800));
+    stopPipeline(); showResults(d);
+  } catch(e) { stopPipeline(); alert('Error: '+e.message); }
+}
+
+function showResults(d) {
+  const pidField = document.getElementById('plant-id');
+  if (!pidField.value) {
+    const timestamp = Date.now().toString().slice(-4);
+    const stressShort = d.stress_type.replace(' ','').slice(0,4).toLowerCase();
+    pidField.value = stressShort + '-' + timestamp;
+    document.getElementById('plant-name').value = d.stress_type + ' Plant';
+  }
+  if(d.plant_id) {
+    document.getElementById('plant-id').value = d.plant_id;
+    document.getElementById('plant-name').value = d.plant_name || '';
+  }
+  lastDiagnosis = d;
+  document.getElementById('upload-area').style.display='none';
+  document.getElementById('results-area').style.display='block';
+  document.getElementById('r-stress').textContent = d.stress_type;
+  const existingWarn = document.getElementById('conf-warning');
+  if(existingWarn) existingWarn.remove();
+  if(d.low_confidence) {
+    const warn = document.createElement('div');
+    warn.id = 'conf-warning';
