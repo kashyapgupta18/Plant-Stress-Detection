@@ -863,3 +863,189 @@ async function loadEvaluation() {
         document.getElementById('chart-f1').src = 'data:image/png;base64,'+d.charts.per_class_f1;
       if(d.charts.model_comparison)
         document.getElementById('chart-comparison').src = 'data:image/png;base64,'+d.charts.model_comparison;
+      if(d.charts.training_history)
+        document.getElementById('chart-history').src = 'data:image/png;base64,'+d.charts.training_history;
+    }
+    document.getElementById('eval-loading').style.display = 'none';
+    document.getElementById('eval-charts').style.display = 'flex';
+    evalLoaded = true;
+  } catch(e) {
+    document.getElementById('eval-loading').innerHTML =
+      '<span style="color:var(--red)">Error loading charts. Make sure evaluation_results/ folder exists.</span>';
+  }
+}
+</script>
+<!-- EVALUATION PAGE -->
+<div class="page" id="page-evaluation">
+  <div class="page-title">Model Evaluation Dashboard</div>
+  <div class="page-sub">Confusion matrices, per-class F1, model comparison — all 5 stress classes</div>
+
+  <!-- Summary metrics cards -->
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px" id="eval-summary">
+    <div class="card" style="text-align:center;padding:20px">
+      <div style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:2px;margin-bottom:8px">CNN</div>
+      <div style="font-family:'Cormorant Garamond',serif;font-size:32px;color:var(--green)">95.4%</div>
+      <div style="font-size:10px;color:var(--muted)">F1: 0.9383</div>
+    </div>
+    <div class="card" style="text-align:center;padding:20px">
+      <div style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:2px;margin-bottom:8px">ResNet50</div>
+      <div style="font-family:'Cormorant Garamond',serif;font-size:32px;color:var(--teal)">98.8%</div>
+      <div style="font-size:10px;color:var(--muted)">F1: 0.9887</div>
+    </div>
+    <div class="card" style="text-align:center;padding:20px">
+      <div style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:2px;margin-bottom:8px">EfficientNet</div>
+      <div style="font-family:'Cormorant Garamond',serif;font-size:32px;color:var(--gold)">99.4%</div>
+      <div style="font-size:10px;color:var(--muted)">F1: 0.9928</div>
+    </div>
+    <div class="card" style="text-align:center;padding:20px;border-color:var(--green)">
+      <div style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--green);letter-spacing:2px;margin-bottom:8px">ENSEMBLE ★</div>
+      <div style="font-family:'Cormorant Garamond',serif;font-size:32px;color:var(--green)">99.7%</div>
+      <div style="font-size:10px;color:var(--muted)">F1: 0.9972</div>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div id="eval-loading" style="text-align:center;padding:40px;color:var(--muted)">
+    <div style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:2px" class="pulse">LOADING CHARTS...</div>
+  </div>
+  <div id="eval-charts" style="display:none;display:flex;flex-direction:column;gap:20px">
+    <div class="card">
+      <div class="card-hdr">CONFUSION MATRICES — ALL 4 MODELS</div>
+      <img id="chart-confusion" style="width:100%;display:block">
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <div class="card-hdr">PER-CLASS F1 SCORE COMPARISON</div>
+        <img id="chart-f1" style="width:100%;display:block">
+      </div>
+      <div class="card">
+        <div class="card-hdr">MODEL COMPARISON SUMMARY</div>
+        <img id="chart-comparison" style="width:100%;display:block">
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-hdr">TRAINING HISTORY — LOSS & ACCURACY CURVES</div>
+      <img id="chart-history" style="width:100%;display:block">
+    </div>
+
+    <!-- Per class table -->
+    <div class="card">
+      <div class="card-hdr">PER-CLASS METRICS — ENSEMBLE MODEL</div>
+      <div class="card-body">
+        <table style="width:100%;border-collapse:collapse;font-family:'JetBrains Mono',monospace;font-size:10px">
+          <tr style="border-bottom:1px solid var(--border)">
+            <th style="text-align:left;padding:8px;color:var(--muted)">Stress Class</th>
+            <th style="text-align:center;padding:8px;color:var(--green)">F1 Score</th>
+            <th style="text-align:center;padding:8px;color:var(--teal)">Precision</th>
+            <th style="text-align:center;padding:8px;color:var(--gold)">Recall</th>
+            <th style="text-align:center;padding:8px;color:var(--muted)">Samples</th>
+          </tr>
+          <tr><td style="padding:8px;color:var(--text)">Healthy</td><td style="text-align:center;color:var(--green)">0.9947</td><td style="text-align:center;color:var(--teal)">0.9910</td><td style="text-align:center;color:var(--gold)">0.9985</td><td style="text-align:center;color:var(--muted)">~644</td></tr>
+          <tr style="background:rgba(0,255,80,.03)"><td style="padding:8px;color:var(--text)">Leaf Disease</td><td style="text-align:center;color:var(--green)">0.9978</td><td style="text-align:center;color:var(--teal)">0.9984</td><td style="text-align:center;color:var(--gold)">0.9972</td><td style="text-align:center;color:var(--muted)">~2507</td></tr>
+          <tr><td style="padding:8px;color:var(--text)">Drought Stress</td><td style="text-align:center;color:var(--green)">1.0000</td><td style="text-align:center;color:var(--teal)">1.0000</td><td style="text-align:center;color:var(--gold)">1.0000</td><td style="text-align:center;color:var(--muted)">~318</td></tr>
+          <tr style="background:rgba(0,255,80,.03)"><td style="padding:8px;color:var(--text)">Nutrient Deficiency</td><td style="text-align:center;color:var(--green)">1.0000</td><td style="text-align:center;color:var(--teal)">1.0000</td><td style="text-align:center;color:var(--gold)">1.0000</td><td style="text-align:center;color:var(--muted)">~318</td></tr>
+          <tr><td style="padding:8px;color:var(--text)">Pest Damage</td><td style="text-align:center;color:var(--green)">0.9937</td><td style="text-align:center;color:var(--teal)">0.9968</td><td style="text-align:center;color:var(--gold)">0.9905</td><td style="text-align:center;color:var(--muted)">~335</td></tr>
+          <tr style="border-top:1px solid var(--green);background:rgba(0,255,80,.05)">
+            <td style="padding:8px;color:var(--green);font-weight:bold">MACRO AVERAGE</td>
+            <td style="text-align:center;color:var(--green);font-weight:bold">0.9972</td>
+            <td style="text-align:center;color:var(--green);font-weight:bold">0.9972</td>
+            <td style="text-align:center;color:var(--green);font-weight:bold">0.9972</td>
+            <td style="text-align:center;color:var(--muted)">4122</td>
+          </tr>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="page" id="page-compare">
+  <div class="page-title">Model Comparison</div>
+  <div class="page-sub">Same leaf image — analysed by CNN, ResNet50 and EfficientNet independently. See how each model thinks differently.</div>
+
+  <!-- Upload zone -->
+  <div id="cmp-upload" class="card" style="margin-bottom:20px">
+    <div class="card-body">
+      <div class="drop-zone" id="cmp-dz" onclick="document.getElementById('cmp-fi').click()"
+           ondragover="ev(event,true,'cmp-dz')" ondragleave="ev(event,false,'cmp-dz')"
+           ondrop="cmpDrop(event)">
+        <input type="file" id="cmp-fi" accept="image/*" onchange="runCompare(this.files[0])">
+        <span class="drop-icon">⚖️</span>
+        <div class="drop-title">Upload Leaf for Model Comparison</div>
+        <div class="drop-sub">All 3 models will analyse the same image independently</div>
+        <button class="btn btn-primary" style="margin-top:14px"
+                onclick="event.stopPropagation();document.getElementById('cmp-fi').click()">
+          ▶ COMPARE MODELS
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Results -->
+  <div id="cmp-results" style="display:none">
+
+    <!-- Verdict banner -->
+    <div id="cmp-verdict" style="padding:16px 22px;border-radius:12px;margin-bottom:20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+      <div id="cmp-verdict-icon" style="font-size:28px"></div>
+      <div>
+        <div id="cmp-verdict-label" style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:2px;margin-bottom:4px">ENSEMBLE VERDICT</div>
+        <div id="cmp-verdict-stress" style="font-family:'Cormorant Garamond',serif;font-size:24px;color:var(--green)"></div>
+      </div>
+      <div id="cmp-agreement-badge" style="padding:6px 14px;border-radius:20px;font-family:'JetBrains Mono',monospace;font-size:9px;margin-left:auto"></div>
+      <div style="text-align:right">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:2px">ENSEMBLE CONFIDENCE</div>
+        <div id="cmp-ens-conf" style="font-family:'Cormorant Garamond',serif;font-size:36px;color:var(--green)"></div>
+      </div>
+    </div>
+
+    <!-- 3 Model Cards side by side -->
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px" id="cmp-model-cards"></div>
+
+    <!-- Ensemble result full width -->
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-hdr" style="background:rgba(0,200,80,.08);border-color:var(--green)">
+        🗳️ ENSEMBLE RESULT — WEIGHTED VOTING (CNN×0.25 + ResNet50×0.35 + EfficientNet×0.40)
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0">
+        <div>
+          <img id="cmp-ens-gradcam" style="width:100%;display:block">
+        </div>
+        <div class="card-body">
+          <div style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:2px;margin-bottom:12px">PROBABILITY DISTRIBUTION</div>
+          <div id="cmp-ens-probs"></div>
+          <div style="margin-top:16px;padding:12px;border-radius:8px;background:rgba(0,200,80,.06);border:1px solid var(--green3)">
+            <div style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--green);letter-spacing:2px;margin-bottom:6px">WHY ENSEMBLE IS BETTER</div>
+            <div id="cmp-why" style="font-size:11px;color:var(--muted);line-height:1.6"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Side by side Grad-CAM comparison -->
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-hdr">GRAD-CAM++ HEATMAP COMPARISON — WHERE EACH MODEL LOOKS</div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:0" id="cmp-gradcam-row"></div>
+    </div>
+
+    <!-- Probability comparison chart -->
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-hdr">CONFIDENCE PER CLASS — ALL MODELS</div>
+      <div class="card-body" id="cmp-prob-table"></div>
+    </div>
+
+    <!-- Reset button -->
+    <button class="btn btn-primary" onclick="resetCompare()">+ NEW COMPARISON</button>
+  </div>
+</div>
+
+<script>
+// ── MODEL COMPARISON ──────────────────────────────────────────
+function cmpDrop(e) { e.preventDefault(); document.getElementById('cmp-dz').classList.remove('over'); runCompare(e.dataTransfer.files[0]); }
+
+const SEV_COLORS2 = {None:'#4caf50', Mild:'#ffe55c', Moderate:'#ff9800', Severe:'#ff4444'};
+const MODEL_COLORS = {CNN:'#00cc55', ResNet50:'#00b4a0', EfficientNet:'#f5c518'};
+const MODEL_WEIGHTS = {CNN:'0.25', ResNet50:'0.35', EfficientNet:'0.40'};
+
+async function runCompare(file) {
+  if(!file || !file.type.startsWith('image/')) return;
+  startPipeline();
+  document.getElementById('cmp-upload').style.display='none';
+  document.getElementById('cmp-results').style.display='none';
