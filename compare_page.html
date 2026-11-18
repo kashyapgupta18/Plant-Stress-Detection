@@ -1,0 +1,287 @@
+<!-- ═══════════════════════════════════════════════════
+     MODEL COMPARISON PAGE — Add before closing </body>
+══════════════════════════════════════════════════ -->
+
+<!-- COMPARISON PAGE HTML -->
+<!-- Add this tab to nav-tabs div: -->
+<!--
+<div class="tab" onclick="showPage('compare')">⚖️ COMPARE</div>
+-->
+
+<!-- Add this full page section before </body>: -->
+<div class="page" id="page-compare">
+  <div class="page-title">Model Comparison</div>
+  <div class="page-sub">Same leaf image — analysed by CNN, ResNet50 and EfficientNet independently. See how each model thinks differently.</div>
+
+  <!-- Upload zone -->
+  <div id="cmp-upload" class="card" style="margin-bottom:20px">
+    <div class="card-body">
+      <div class="drop-zone" id="cmp-dz" onclick="document.getElementById('cmp-fi').click()"
+           ondragover="ev(event,true,'cmp-dz')" ondragleave="ev(event,false,'cmp-dz')"
+           ondrop="cmpDrop(event)">
+        <input type="file" id="cmp-fi" accept="image/*" onchange="runCompare(this.files[0])">
+        <span class="drop-icon">⚖️</span>
+        <div class="drop-title">Upload Leaf for Model Comparison</div>
+        <div class="drop-sub">All 3 models will analyse the same image independently</div>
+        <button class="btn btn-primary" style="margin-top:14px"
+                onclick="event.stopPropagation();document.getElementById('cmp-fi').click()">
+          ▶ COMPARE MODELS
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Results -->
+  <div id="cmp-results" style="display:none">
+
+    <!-- Verdict banner -->
+    <div id="cmp-verdict" style="padding:16px 22px;border-radius:12px;margin-bottom:20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+      <div id="cmp-verdict-icon" style="font-size:28px"></div>
+      <div>
+        <div id="cmp-verdict-label" style="font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:2px;margin-bottom:4px">ENSEMBLE VERDICT</div>
+        <div id="cmp-verdict-stress" style="font-family:'Cormorant Garamond',serif;font-size:24px;color:var(--green)"></div>
+      </div>
+      <div id="cmp-agreement-badge" style="padding:6px 14px;border-radius:20px;font-family:'JetBrains Mono',monospace;font-size:9px;margin-left:auto"></div>
+      <div style="text-align:right">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:2px">ENSEMBLE CONFIDENCE</div>
+        <div id="cmp-ens-conf" style="font-family:'Cormorant Garamond',serif;font-size:36px;color:var(--green)"></div>
+      </div>
+    </div>
+
+    <!-- 3 Model Cards side by side -->
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px" id="cmp-model-cards"></div>
+
+    <!-- Ensemble result full width -->
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-hdr" style="background:rgba(0,200,80,.08);border-color:var(--green)">
+        🗳️ ENSEMBLE RESULT — WEIGHTED VOTING (CNN×0.25 + ResNet50×0.35 + EfficientNet×0.40)
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0">
+        <div>
+          <img id="cmp-ens-gradcam" style="width:100%;display:block">
+        </div>
+        <div class="card-body">
+          <div style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:2px;margin-bottom:12px">PROBABILITY DISTRIBUTION</div>
+          <div id="cmp-ens-probs"></div>
+          <div style="margin-top:16px;padding:12px;border-radius:8px;background:rgba(0,200,80,.06);border:1px solid var(--green3)">
+            <div style="font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--green);letter-spacing:2px;margin-bottom:6px">WHY ENSEMBLE IS BETTER</div>
+            <div id="cmp-why" style="font-size:11px;color:var(--muted);line-height:1.6"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Side by side Grad-CAM comparison -->
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-hdr">GRAD-CAM++ HEATMAP COMPARISON — WHERE EACH MODEL LOOKS</div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:0" id="cmp-gradcam-row"></div>
+    </div>
+
+    <!-- Probability comparison chart -->
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-hdr">CONFIDENCE PER CLASS — ALL MODELS</div>
+      <div class="card-body" id="cmp-prob-table"></div>
+    </div>
+
+    <!-- Reset button -->
+    <button class="btn btn-primary" onclick="resetCompare()">+ NEW COMPARISON</button>
+  </div>
+</div>
+
+<script>
+// ── MODEL COMPARISON ──────────────────────────────────────────
+function cmpDrop(e) { e.preventDefault(); document.getElementById('cmp-dz').classList.remove('over'); runCompare(e.dataTransfer.files[0]); }
+
+const SEV_COLORS2 = {None:'#4caf50', Mild:'#ffe55c', Moderate:'#ff9800', Severe:'#ff4444'};
+const MODEL_COLORS = {CNN:'#00cc55', ResNet50:'#00b4a0', EfficientNet:'#f5c518'};
+const MODEL_WEIGHTS = {CNN:'0.25', ResNet50:'0.35', EfficientNet:'0.40'};
+
+async function runCompare(file) {
+  if(!file || !file.type.startsWith('image/')) return;
+  startPipeline();
+  document.getElementById('cmp-upload').style.display='none';
+  document.getElementById('cmp-results').style.display='none';
+
+  const fd = new FormData();
+  fd.append('image', file);
+
+  try {
+    const r = await fetch('/compare', {method:'POST', body:fd});
+    const d = await r.json();
+    if(d.error === 'not_a_leaf') {
+      stopPipeline();
+      document.getElementById('cmp-upload').style.display='block';
+      alert('⚠️ ' + d.message);
+      return;
+    }
+    if(d.error) throw new Error(d.error);
+    await new Promise(r=>setTimeout(r,800));
+    stopPipeline();
+    showComparison(d);
+  } catch(e) {
+    stopPipeline();
+    document.getElementById('cmp-upload').style.display='block';
+    alert('Error: ' + e.message);
+  }
+}
+
+function showComparison(d) {
+  document.getElementById('cmp-results').style.display='block';
+
+  // Verdict banner
+  const isAgree = d.agreement;
+  const verdictColors = {
+    'Strong consensus': {bg:'rgba(0,200,80,.08)', border:'var(--green)', icon:'✅'},
+    'Partial agreement': {bg:'rgba(255,152,0,.08)', border:'var(--orange)', icon:'⚠️'},
+    'Models disagree — ensemble used': {bg:'rgba(255,68,68,.08)', border:'var(--red)', icon:'❌'}
+  };
+  const vc = verdictColors[d.verdict] || verdictColors['Partial agreement'];
+  const vEl = document.getElementById('cmp-verdict');
+  vEl.style.background = vc.bg;
+  vEl.style.border = `1px solid ${vc.border}`;
+  document.getElementById('cmp-verdict-icon').textContent = vc.icon;
+  document.getElementById('cmp-verdict-stress').textContent = d.ensemble.stress_type;
+  document.getElementById('cmp-ens-conf').textContent = d.ensemble.confidence + '%';
+
+  const badge = document.getElementById('cmp-agreement-badge');
+  badge.textContent = d.verdict + ` (${d.agree_pct}%)`;
+  badge.style.cssText = `padding:6px 14px;border-radius:20px;font-family:'JetBrains Mono',monospace;font-size:9px;background:${vc.bg};border:1px solid ${vc.border};color:${vc.border}`;
+
+  // 3 model cards
+  const cardsEl = document.getElementById('cmp-model-cards');
+  cardsEl.innerHTML = '';
+  Object.entries(d.models).forEach(([name, m]) => {
+    const col = MODEL_COLORS[name] || 'var(--green)';
+    const sevCol = SEV_COLORS2[m.severity] || '#4caf50';
+    const isWinner = m.stress_type === d.ensemble.stress_type;
+
+    cardsEl.innerHTML += `
+      <div class="card fade" style="border-color:${isWinner ? col : 'var(--border)'}">
+        <div class="card-hdr" style="background:${isWinner ? `rgba(0,200,80,.06)` : ''}">
+          <span style="color:${col};font-weight:bold">${name}</span>
+          <span style="color:var(--muted);font-size:7px">WEIGHT: ${MODEL_WEIGHTS[name]}</span>
+        </div>
+        <!-- Verdict chip -->
+        <div style="padding:10px 14px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div style="font-family:'Cormorant Garamond',serif;font-size:18px;color:${col}">${m.stress_type}</div>
+            <div style="font-family:'JetBrains Mono',monospace;font-size:8px;color:${sevCol}">${m.severity} severity</div>
+          </div>
+          <div style="text-align:right">
+            <div style="font-family:'Cormorant Garamond',serif;font-size:28px;color:${col}">${m.confidence}%</div>
+            <div style="font-size:9px;color:var(--muted)">${m.affected_pct}% affected</div>
+          </div>
+        </div>
+        <!-- Mini prob bars -->
+        <div style="padding:10px 14px">
+          ${Object.entries(m.probabilities).map(([cls,val])=>`
+            <div style="margin-bottom:5px">
+              <div style="display:flex;justify-content:space-between;margin-bottom:2px">
+                <span style="font-size:9px;color:var(--muted)">${cls.slice(0,16)}</span>
+                <span style="font-family:'JetBrains Mono',monospace;font-size:9px;color:${cls===m.stress_type?col:'var(--muted)'}">${val}%</span>
+              </div>
+              <div style="height:3px;border-radius:2px;background:rgba(0,255,80,.08)">
+                <div style="width:${Math.min(val,100)}%;height:100%;border-radius:2px;background:${cls===m.stress_type?col:'#1a5a30'};transition:width 1s ease"></div>
+              </div>
+            </div>`).join('')}
+        </div>
+        <!-- Top treatment -->
+        ${m.treatments.length > 0 ? `
+        <div style="padding:10px 14px;border-top:1px solid var(--border)">
+          <div style="font-family:'JetBrains Mono',monospace;font-size:7px;color:var(--muted);letter-spacing:2px;margin-bottom:6px">TOP TREATMENT</div>
+          <div style="font-size:10px;color:var(--text);font-weight:500">${m.treatments[0].title}</div>
+          <div style="font-size:9px;color:var(--muted);margin-top:2px">${m.treatments[0].description.slice(0,70)}...</div>
+        </div>` : ''}
+        <!-- Agreement indicator -->
+        <div style="padding:8px 14px;border-top:1px solid var(--border);font-family:'JetBrains Mono',monospace;font-size:8px;text-align:center;color:${isWinner?col:'var(--red)'}">
+          ${isWinner ? '✓ AGREES WITH ENSEMBLE' : '✗ DIFFERS FROM ENSEMBLE'}
+        </div>
+      </div>`;
+  });
+
+  // Ensemble Grad-CAM
+  if(d.ensemble.gradcam)
+    document.getElementById('cmp-ens-gradcam').src = 'data:image/png;base64,'+d.ensemble.gradcam;
+
+  // Ensemble probs
+  const ensProbs = document.getElementById('cmp-ens-probs');
+  ensProbs.innerHTML = '';
+  const maxProb = Math.max(...Object.values(d.ensemble.probabilities));
+  Object.entries(d.ensemble.probabilities).forEach(([cls, val]) => {
+    const isTop = val === maxProb;
+    ensProbs.innerHTML += `
+      <div style="margin-bottom:8px">
+        <div style="display:flex;justify-content:space-between;margin-bottom:3px">
+          <span style="font-size:11px;color:${isTop?'var(--green)':'var(--muted)'};font-weight:${isTop?'600':'400'}">${cls}</span>
+          <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:${isTop?'var(--green)':'var(--muted)'}">${val}%</span>
+        </div>
+        <div style="height:5px;border-radius:3px;background:rgba(0,255,80,.08)">
+          <div style="width:${Math.min(val,100)}%;height:100%;border-radius:3px;background:${isTop?'linear-gradient(90deg,var(--green2),var(--green))':'#1a5a30'};transition:width 1.2s ease"></div>
+        </div>
+      </div>`;
+  });
+
+  // Why ensemble is better explanation
+  const predictions = Object.values(d.models).map(m=>m.stress_type);
+  const allAgree = new Set(predictions).size === 1;
+  const ensStress = d.ensemble.stress_type;
+  let whyText = '';
+  if(allAgree) {
+    whyText = `All 3 models unanimously agreed on <strong style="color:var(--green)">${ensStress}</strong>. The ensemble reinforces this with weighted confidence, giving highest weight to EfficientNet (0.40) which achieved 99.4% validation accuracy.`;
+  } else {
+    const winner = Object.entries(d.models).reduce((a,b) => a[1].confidence > b[1].confidence ? a : b);
+    whyText = `Models had different predictions. The ensemble resolved the disagreement using weighted voting — <strong style="color:var(--green)">${ensStress}</strong> won because the higher-weighted models (ResNet50+EfficientNet) had stronger confidence in this prediction. This demonstrates the ensemble's robustness over any single model.`;
+  }
+  document.getElementById('cmp-why').innerHTML = whyText;
+
+  // Grad-CAM comparison row
+  const gcRow = document.getElementById('cmp-gradcam-row');
+  gcRow.innerHTML = '';
+  // Original first
+  gcRow.innerHTML += `
+    <div style="border-right:1px solid var(--border)">
+      <div style="padding:8px;font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted);text-align:center;letter-spacing:1px;border-bottom:1px solid var(--border)">ORIGINAL</div>
+      <img src="data:image/jpeg;base64,${d.original_image}" style="width:100%;display:block">
+    </div>`;
+  Object.entries(d.models).forEach(([name, m]) => {
+    const col = MODEL_COLORS[name] || 'var(--green)';
+    gcRow.innerHTML += `
+      <div style="border-right:1px solid var(--border)">
+        <div style="padding:8px;font-family:'JetBrains Mono',monospace;font-size:8px;color:${col};text-align:center;letter-spacing:1px;border-bottom:1px solid var(--border)">${name} — ${m.stress_type}</div>
+        ${m.gradcam ? `<img src="data:image/png;base64,${m.gradcam}" style="width:100%;display:block">` : '<div style="padding:40px;text-align:center;color:var(--muted);font-size:11px">No heatmap</div>'}
+      </div>`;
+  });
+
+  // Probability comparison table
+  const tableEl = document.getElementById('cmp-prob-table');
+  const modelNames = Object.keys(d.models);
+  const stressClasses = Object.keys(d.ensemble.probabilities);
+  tableEl.innerHTML = `
+    <table style="width:100%;border-collapse:collapse;font-family:'JetBrains Mono',monospace;font-size:9px">
+      <tr style="border-bottom:1px solid var(--border)">
+        <th style="text-align:left;padding:8px 12px;color:var(--muted)">Stress Class</th>
+        ${modelNames.map(n=>`<th style="text-align:center;padding:8px;color:${MODEL_COLORS[n]}">${n}</th>`).join('')}
+        <th style="text-align:center;padding:8px;color:var(--green)">Ensemble</th>
+      </tr>
+      ${stressClasses.map((cls,ri)=>`
+        <tr style="border-bottom:1px solid rgba(0,255,80,.05);background:${ri%2===0?'rgba(0,255,80,.02)':''}">
+          <td style="padding:8px 12px;color:var(--text)">${cls}</td>
+          ${modelNames.map(n=>{
+            const val = d.models[n].probabilities[cls] || 0;
+            const isTop = val === Math.max(...Object.values(d.models[n].probabilities));
+            return `<td style="text-align:center;padding:8px;color:${isTop?MODEL_COLORS[n]:'var(--muted)'};font-weight:${isTop?'bold':'normal'}">${val}%</td>`;
+          }).join('')}
+          <td style="text-align:center;padding:8px;color:${cls===d.ensemble.stress_type?'var(--green)':'var(--muted)'};font-weight:${cls===d.ensemble.stress_type?'bold':'normal'}">${d.ensemble.probabilities[cls]}%</td>
+        </tr>`).join('')}
+    </table>`;
+
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+function resetCompare() {
+  document.getElementById('cmp-results').style.display='none';
+  document.getElementById('cmp-upload').style.display='block';
+  document.getElementById('cmp-fi').value='';
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+</script>
